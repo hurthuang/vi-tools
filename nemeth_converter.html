@@ -1028,6 +1028,13 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
   s=s.replace(/\^\s*\{\s*\^\s*\{\s*((?:\\prime\s*)+)\}\s*\}/g,function(m,p){return "'".repeat((p.match(/\\prime/g)||[]).length);})
      .replace(/\^\s*\{\s*((?:\\prime\s*)+)\}/g,function(m,p){return "'".repeat((p.match(/\\prime/g)||[]).length);})
      .replace(/\^\s*\\prime(?![A-Za-z])/g,"'").replace(/\\prime(?![A-Za-z])\s*/g,"'");
+  // MathType／Word 匯出的對數會把底數包成 {{\log }_{2}}8、{\log _{2}}8 或 {\log }_{2}8，
+  // 原本走一般大括號群組，函式名後面的空白被吃掉，變成 "log28"（像以 28 為底）、
+  // 引數也少了數字符號。先還原成 \log_{2}8，交給 \log 分支處理（"log2 #8"）。
+  s=s.replace(/\{\s*\{\s*\\log\s*\}\s*_\s*(\{[^{}]*\}|[A-Za-z0-9])\s*\}/g,'\\log_$1')
+     .replace(/\{\s*\\log\s*_\s*(\{[^{}]*\}|[A-Za-z0-9])\s*\}/g,'\\log_$1')
+     .replace(/\{\s*\\log\s*\}\s*_/g,'\\log_')
+     .replace(/\\log_([A-Za-z0-9])/g,'\\log_{$1}');
   // Tracks nesting depth of literal ( )  [ ] — used to scope the Rule 3.5.1
   // Enclosed List exception (comma+space before a digit doesn't need a
   // fresh numeric indicator) to content that's actually inside grouping
