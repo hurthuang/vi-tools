@@ -1019,9 +1019,17 @@ var CHEM_2LETTER_SYMBOLS=new Set(['HE','LI','BE','NE','NA','MG','AL','SI','CL','
 var _chemMode=false;
 
 // Convert a LaTeX string to Nemeth ASCII
-function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
+function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth,levelPath){
   radicalDepth=radicalDepth||0;
   scriptDepth=scriptDepth||0;
+  // levelPath：目前所在的上下標層級，從基線算起的完整路徑（'' 基線、'^' 上標、
+  // '^;' 上標裡的下標、';^' 下標裡的上標⋯）。Rule 14.4：層級指示符要寫出完整
+  // 路徑（e^{x_1} → E^X^;1，不是 E^X;1），從內層回到外層時寫外層的指示符
+  // （e^{x_1+y} → E^X^;1^+Y），只有回到基線才寫 "。以 MathCAT 交叉驗算過。
+  levelPath=levelPath||'';
+  // 回到 levelPath 這一層的標記：基線沿用原本的 "\x01；其他層用 \x02路徑\x03，
+  // 收尾時一樣依「後面接空白／結尾／中間」決定要不要寫出來（見函式最後）。
+  var _retMark=levelPath===''?'"\x01':'\x02'+levelPath+'\x03';
   if(!expr||!expr.trim())return '';
   var s=expr.trim(), result='', i=0;
   // 撇號：\prime（含 ^{\prime}、辨識吐的 ^{^{\prime}}）一律當 '（Nemeth ⠄）；原本 \prime 會被拼成 p r i m e 五個字母
@@ -1063,8 +1071,8 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
         var num=extractBraces(s,i);i=num.end;
         var den=extractBraces(s,i);i=den.end;
         // Inside fraction: no numeric indicator needed (Rule 3.4.1)
-        var numNem=latexToNemethAsc(num.content,false,true).replace(/^#/,'');
-        var denNem=latexToNemethAsc(den.content,false,true).replace(/^#/,'');
+        var numNem=latexToNemethAsc(num.content,false,true,undefined,undefined,levelPath).replace(/^#/,'');
+        var denNem=latexToNemethAsc(den.content,false,true,undefined,undefined,levelPath).replace(/^#/,'');
         // 檢測是否為繁分數（內層含簡單分數 ?…/…# 或 _?…/…_#）
         // Nemeth 2022 §13.6: 繁分數用 ,? ,/ ,# 標記
         var innerHasFrac=/[_]?\?[^?#]*\/[^?#]*#/.test(numNem)||/[_]?\?[^?#]*\/[^?#]*#/.test(denNem);
@@ -1103,7 +1111,7 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
         // another radical); radicalDepth+1 is passed to its own content so
         // a radical nested inside THIS one is marked one level deeper.
         var orderMark=Array(radicalDepth+1).join('.');
-        var radNem=latexToNemethAsc(rad.content,false,true,radicalDepth+1).replace(/^#/,'');
+        var radNem=latexToNemethAsc(rad.content,false,true,radicalDepth+1,undefined,levelPath).replace(/^#/,'');
         if(opt.content!==null){
           var idxNem=latexToNemethAsc(opt.content,false,true,radicalDepth+1).replace(/^#/,'');
           result+=orderMark+'<'+idxNem+'>'+radNem+orderMark+']';
@@ -1459,8 +1467,11 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
         }
         if(sub.content!==null){
           var baseTrim=sub.content.trim();
-          var baseNem=latexToNemethAsc(baseTrim,true).replace(/^#/,'');
-          result+=/^[0-9]+$/.test(baseTrim)?('log'+baseNem):('log;'+baseNem);
+          var baseNem=latexToNemethAsc(baseTrim,true,undefined,undefined,undefined,levelPath+';').replace(/^#/,'');
+          // Rule 14.6 的數字下標省略只適用在基線上的 log；在上下標裡面（例如
+          // a^{\log_a b}、3^{\log_3 5}）要寫完整層級指示符：log^;A、log^;3。
+          var _logOmit=/^[0-9]+$/.test(baseTrim)&&levelPath===''&&!insideScript;
+          result+=_logOmit?('log'+baseNem):('log'+levelPath+';'+baseNem);
           // Rule 18.4/14.3.b: the space after "log" (plus its base) before the
           // argument is mandatory regardless of source spacing — previously
           // only handled when the argument was braced or already had a
@@ -1468,7 +1479,7 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
           // (e.g. \log_{2}8, no braces/space) fell through with no space at
           // all, merging into an ambiguous run ("log28" instead of "log2
           // #8", indistinguishable from log base 28).
-          if(i<s.length&&s[i]==='{'){var a=extractBraces(s,i);i=a.end;result+=' '+latexToNemethAsc(a.content);}
+          if(i<s.length&&s[i]==='{'){var a=extractBraces(s,i);i=a.end;result+=' '+latexToNemethAsc(a.content,undefined,undefined,undefined,undefined,levelPath);}
           else if(i<s.length&&s[i]===' '){result+=' ';i++;}
           else if(i<s.length){result+=' ';}
         }else result+='log ';continue;
@@ -1617,8 +1628,8 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
         var simSupContent=(simFirstIsSup?simFirstEx.content:simSecondEx.content).trim();
         var simSubContent=(simFirstIsSup?simSecondEx.content:simFirstEx.content).trim();
         i=simSecondEx.end;
-        var simSubNem=latexToNemethAsc(simSubContent,true).replace(/^(-?)#/,'$1');
-        var simSupNem=latexToNemethAsc(simSupContent,true).replace(/^(-?)#/,'$1');
+        var simSubNem=latexToNemethAsc(simSubContent,true,undefined,undefined,undefined,levelPath+';').replace(/^(-?)#/,'$1');
+        var simSupNem=latexToNemethAsc(simSupContent,true,undefined,undefined,undefined,levelPath+'^').replace(/^(-?)#/,'$1');
         // Same Rule 14.6 numeric-subscript-omission test as the standalone
         // subscript branch below (kept in sync with it).
         var _simFuncBases=['arcsin ','arccos ','arctan ','sin ','cos ','tan ','cot ','sec ','csc ','ln ','log ','lim '];
@@ -1646,14 +1657,14 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
             _simIsLetterBase=true;
           }
         }
-        var _simOmitSubInd=!insideScript&&/^[0-9]+$/.test(simSubContent)&&(_simIsFuncBase||_simIsLetterBase);
+        var _simOmitSubInd=!insideScript&&levelPath===''&&/^[0-9]+$/.test(simSubContent)&&(_simIsFuncBase||_simIsLetterBase);
         if(_simOmitSubInd){
           if(_simIsFuncBase)result=result.replace(/ $/,'');
           result+=simSubNem;
         }else{
-          result+=';'+simSubNem;
+          result+=levelPath+';'+simSubNem;
         }
-        result+='^'+simSupNem+'"\x01';
+        result+=levelPath+'^'+simSupNem+_retMark;
         continue;
       }
     }
@@ -1687,7 +1698,7 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
       var _supIsFuncBase=_supFuncBases.some(function(fn){return result.slice(-fn.length)===fn;});
       if(_supIsFuncBase){
         result=result.replace(/ $/,'');
-        result+='^'+latexToNemethAsc(expTrim,true).replace(/^(-?)#/,'$1')+' \x01';
+        result+=levelPath+'^'+latexToNemethAsc(expTrim,true,undefined,undefined,undefined,levelPath+'^').replace(/^(-?)#/,'$1')+' \x01';
         continue;
       }
       // Inside superscript: no numeric indicator (Rule 3.4.1), even when the
@@ -1708,8 +1719,10 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
       // 還是上標」這個同方向巢狀情形疊加；範圍刻意收斂到這一種（跟 radicalDepth
       // 一樣，因為只有這個情形有官方範例可核對，「上標裡面是下標」之類的混合巢狀
       // 沒有動，維持原來每層各自一個指示符的行為，不強行套用同一套疊加邏輯）。
-      var _upMarks=Array(scriptDepth+2).join('^');
-      result+=_upMarks+latexToNemethAsc(expTrim,true,embedded,radicalDepth,scriptDepth+1).replace(/^(-?)#/,'$1')+'"\x01';
+      // 2026-11-30：改用 levelPath 記完整路徑（同方向巢狀時 levelPath+'^' 跟原本
+      // 疊加 scriptDepth+1 個 ^ 結果相同），「上標裡的下標」等混合巢狀也一併正確。
+      var _upMarks=levelPath+'^';
+      result+=_upMarks+latexToNemethAsc(expTrim,true,embedded,radicalDepth,scriptDepth+1,levelPath+'^').replace(/^(-?)#/,'$1')+_retMark;
       continue;
     }
 
@@ -1721,7 +1734,7 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
       // Inside subscript: no numeric indicator (Rule 3.4.1), including when
       // preceded by an unspaced negative sign starting the subscript content
       // (see the parallel note on the superscript branch above).
-      var subNem=latexToNemethAsc(subContent,true).replace(/^(-?)#/,'$1');
+      var subNem=latexToNemethAsc(subContent,true,undefined,undefined,undefined,levelPath+';').replace(/^(-?)#/,'$1');
       // Rule 14.6 Numeric Subscripts：右下標若同時符合：
       //   a. 是右下標（LaTeX _ 本來就只有右下標，恆成立）
       //   b. 只有一層，不含自己的上下標（不是巢狀在別的上下標「裡面」，也不能自己
@@ -1781,7 +1794,7 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
           _isLetterBase=true;
         }
       }
-      var _omitSubInd=!insideScript&&/^[0-9]+$/.test(subContent)&&(_isFuncBase||_isLetterBase);
+      var _omitSubInd=!insideScript&&levelPath===''&&/^[0-9]+$/.test(subContent)&&(_isFuncBase||_isLetterBase);
       if(_omitSubInd){
         if(_isFuncBase) result=result.replace(/ $/,'');
         result+=subNem; // 省略下標指示符時，回基線 sentinel 也一併不加（不算真正切換層級）
@@ -1792,7 +1805,7 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
         // "log2 x"，2 跟 x 之間才要有空白；一般字母底沒有類似的強制留白規則）。
         if(_isFuncBase&&s[i]===' '&&s[i+1]!==' '){ result+=' '; i++; }
       }else{
-        result+=';'+subNem+'"\x01';
+        result+=levelPath+';'+subNem+_retMark;
       }
       continue;
     }
@@ -1800,7 +1813,7 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
     // ── Braces {} as grouping ─────────────────────────────
     if(c==='{'){
       var grp=extractBraces(s,i);i=grp.end;
-      var grpNem=latexToNemethAsc(grp.content);
+      var grpNem=latexToNemethAsc(grp.content,undefined,undefined,undefined,undefined,levelPath);
       // If the preceding output ends with `\` (abs-value bar), the first
       // digit inside the group does not need a numeric indicator —
       // analogous to Nemeth §17.4(d) for grouping signs in general.
@@ -1974,6 +1987,12 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth){
   // regardless of `embedded`. This is a different criterion from the
   // structural-delimiter case above (fraction/radical closes abut the
   // sentinel directly, no space, so this rule doesn't touch those).
+  // 回到上下標層級的標記 \x02路徑\x03（見函式開頭 _retMark）：後面接空白時不寫
+  // （同上）；在這一層的結尾一律不寫——外層的上下標會自己接著寫它的回復指示符，
+  // 不管 embedded 與否；中間就寫出那一層的指示符（E^X^;1^+Y 的第二個 ^）。
+  result = result.replace(/\x02[\^;]+\x03(?=\s)/g,'');
+  result = result.replace(/\x02[\^;]+\x03(\s*)$/,'$1');
+  result = result.replace(/\x02([\^;]+)\x03/g,'$1');
   result = result.replace(/"\x01(?=\s)/g,'');
   if(!embedded){
     result = result.replace(/"\x01(\s*)$/,'$1');   // trailing " → remove
