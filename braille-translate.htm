@@ -294,6 +294,21 @@
 
         .line-break { flex-basis: 100%; height: 25px; border-top: 1px dashed #cfd8dc; margin: 15px 0; position: relative; }
         .line-break::after { content: " 斷行 "; position: absolute; right: 10px; top: -12px; font-size: 12px; color: #90a4ae; background: #f4f7f9; padding: 0 8px; }
+        /* 雙視行數：每一行第一個字的上方標「第 N 行」（有設每頁行數時「第 m 頁第 n 行」），
+           跟點字輸出的行數一致（空行也算一行）；標在上方不占寬 */
+        #parallel-view { padding-top: 16px; }
+        .token-group.has-line-no { position: relative; }
+        .line-no { position: absolute; left: 0; bottom: 100%; margin-bottom: 1px; z-index: 1;
+            padding: 0 4px; border-radius: 3px; background: #eceff1; color: #455a64;
+            font-size: 12px; line-height: 1.25; font-weight: bold; white-space: nowrap; pointer-events: none; }
+        html[data-theme="dark"] .line-no { background: #263238; color: #b0bec5; }
+        .line-break.page-break { border-top: 2px solid #78909c; }
+        .token-group.page-mark { background: #eceff1 !important; border: 1px dashed #78909c !important; flex-direction: row; gap: 8px; align-items: baseline; padding: 2px 8px; }
+        .token-group.page-mark .token-text { color: #37474f; font-weight: bold; border: none; margin: 0; padding: 0; width: auto; white-space: nowrap; }
+        .token-group.page-mark .token-braille { font-size: calc(var(--base-font-size) * 0.5); color: #455a64; font-family: inherit; white-space: nowrap; }
+        html[data-theme="dark"] .token-group.page-mark { background: #263238 !important; }
+        html[data-theme="dark"] .token-group.page-mark .token-text { color: #cfd8dc; }
+        .line-break.page-break::after { content: " 換頁 "; color: #455a64; font-weight: bold; }
 
         /* ── UEB 自定縮寫規則面板 ── */
         #ueb-custom-panel {
@@ -562,6 +577,7 @@
     <div class="control-panel">
         <div class="control-item">
             <label for="cell-limit" style="margin:0;display:inline;font-weight:bold;">每行方數：</label><input type="number" id="cell-limit" value="40" style="width: 50px;">
+            <label for="page-lines" style="margin:0 0 0 10px;display:inline;font-weight:bold;">每頁行數：</label><input type="number" id="page-lines" value="25" min="0" style="width: 50px;" title="雙視校對區標成第幾頁第幾行，【換頁】照這個行數補空行；0 表示不分頁，只標第幾行">
         </div>
         <div class="control-item">
             <label for="font-size-slider" style="margin:0;display:inline;font-weight:bold;">字體大小：</label>
@@ -696,7 +712,7 @@
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
                 <label for="input-text" style="margin:0;">輸入文字：</label>
                 <button onclick="btOpenFormatModal()" title="開啟格式調整視窗，可手動編輯並選擇取代規則" style="padding:4px 12px;font-size:0.8em;background:#546e7a;">📋 格式調整</button>
-                <button onclick="btInsertMusicBlock()" title="插入樂譜區塊：在【樂譜】和【/樂譜】之間寫 ABC 記譜，輸出時換成點字樂譜（BANA Music Braille Code 2015），方數照每行方數" style="padding:4px 12px;font-size:0.8em;background:#546e7a;">🎼 樂譜區塊</button>
+                <button onclick="btInsertPageBreak()" title="插入強迫換頁：在游標處插入一行【換頁】，點字從下一頁的第一行開始（照每頁行數補空行）&#10;快捷鍵：Ctrl+Enter" style="padding:4px 12px;font-size:0.8em;background:#546e7a;">⤓ 換頁</button>
                 <button id="bt-brl-btn" class="brlp-trigger" aria-label="點字輸入" aria-expanded="false" title="點字輸入（點擊開啟面板）&#10;Ctrl+B：開關六點鍵盤（F=1 D=2 S=3 | J=4 K=5 L=6）&#10;點陣：點選點位後按「插入」">⠿ 點字輸入</button>
             </div>
             <div id="bt-vtdoc-bar" hidden role="region" aria-label="中繼檔" style="padding:6px 10px;margin-bottom:8px;background:#e3f2fd;color:#1b1f2d;border:1px solid #90caf9;border-radius:6px;font-size:0.85em;">
@@ -2925,6 +2941,8 @@ function _btCollectSettings() {
         nemeth:   document.getElementById('nemeth-mode').checked,
         exam:     document.getElementById('exam-mode').checked,
         lowGrade: document.getElementById('low-grade-mode').value,
+        cellLimit: parseInt(document.getElementById('cell-limit').value) || 40,
+        pageLines: Math.max(0, parseInt(document.getElementById('page-lines').value) || 0),
         ucpValues: Array.from(document.querySelectorAll('input[name="ucp"]:checked')).map(el => el.value)
     };
 }
@@ -2934,6 +2952,11 @@ function _btApplySettings(s) {
     if (s.enMode)   document.getElementById('en-mode').value = s.enMode;
     if (s.nemeth   !== undefined) document.getElementById('nemeth-mode').checked   = s.nemeth;
     if (s.exam     !== undefined) document.getElementById('exam-mode').checked     = s.exam;
+    if (s.cellLimit) document.getElementById('cell-limit').value = s.cellLimit;
+    if (s.pageLines !== undefined) {
+        document.getElementById('page-lines').value = s.pageLines;
+        try { localStorage.setItem('vi-bt-page-lines', String(s.pageLines)); } catch (e) {}
+    }
     if (s.lowGrade !== undefined) {
         // 相容舊版 boolean 儲存格式（checkbox 年代）
         const lg = typeof s.lowGrade === 'boolean' ? (s.lowGrade ? 'full' : 'off') : s.lowGrade;
@@ -3410,13 +3433,32 @@ function _extractMusicBlocks(input, max) {
         return MUSIC_PH + String.fromCharCode(MUSIC_PH_BASE + k) + MUSIC_PH_FILL.repeat(Math.max(0, whole.length - 2));
     });
 }
+// 格式調整視窗的「🎼 樂譜區塊」：插在視窗文字的游標處（可以 ↩ 復原），按「套用」才回到輸入框
 function btInsertMusicBlock() {
-    const ta = document.getElementById('input-text');
+    const ta = document.getElementById('fmt-textarea');
+    if (!ta) return;
     const tpl = '【樂譜】\nM:4/4\nL:1/4\nK:C\nC D E F | G2 G2 |]\n【/樂譜】';
+    const st = ta.selectionStart, en = ta.selectionEnd;
+    let caret = st;
+    fmtTransform(v => {
+        const before = st > 0 && v[st - 1] !== '\n' ? '\n' : '';
+        const after = en < v.length && v[en] !== '\n' ? '\n' : '';
+        caret = st + before.length + tpl.length;
+        return v.slice(0, st) + before + tpl + after + v.slice(en);
+    });
+    ta.focus();
+    ta.setSelectionRange(caret, caret);
+}
+
+// 強迫換頁：輸入框裡單獨一行【換頁】，點字從下一頁的第一行開始（照每頁行數補空行）
+const PAGE_MARK = '【換頁】';
+const PAGE_MARK_PH = '\uE0A1';   // render 裡換成等長的佔位字，低年級模式的前處理不會動到它
+function btInsertPageBreak() {
+    const ta = document.getElementById('input-text');
     const st = ta.selectionStart, en = ta.selectionEnd, v = ta.value;
     const before = st > 0 && v[st - 1] !== '\n' ? '\n' : '';
     const after = en < v.length && v[en] !== '\n' ? '\n' : '';
-    ta.setRangeText(before + tpl + after, st, en, 'end');
+    ta.setRangeText(before + PAGE_MARK + after, st, en, 'end');
     ta.focus();
     ta.dispatchEvent(new Event('input', { bubbles: true }));
 }
@@ -3424,10 +3466,12 @@ function btInsertMusicBlock() {
 function render() {
     if (!isLoaded) return;
     const max     = parseInt(document.getElementById('cell-limit').value)||40;
+    const pageLines = Math.max(0, parseInt(document.getElementById('page-lines').value) || 0);
     // 行分隔、段落分隔當換行（一個字換一個字，原文位置不變）；樂譜區塊換成等長的佔位行
     const rawIn   = document.getElementById('input-text').value.replace(LINE_SEP_RE, '\n');
     _btUpdateTableBar(rawIn);   // 表格工具列看原文（樂譜區塊換成佔位行之前）
-    let input     = _extractMusicBlocks(rawIn, max);
+    let input     = _extractMusicBlocks(rawIn, max)
+        .replace(/^([ \t\u3000]*)【換頁】([ \t\u3000]*)$/gm, (m, a, b) => a + PAGE_MARK_PH.repeat(PAGE_MARK.length) + b);
     const isAscii = currentIsAscii();
     const outArea = document.getElementById('output-text');
 
@@ -3465,6 +3509,12 @@ function render() {
             charOffset += len;
             continue;
         }
+        if (inputLines[li].includes(PAGE_MARK_PH) && /^[\s\u3000\u2800\uE0A1]*$/.test(inputLines[li])) {
+            const len = inputLines[li].length;
+            tokens.push({ braille: '', text: PAGE_MARK, isPageMark: true, srcStart: charOffset, srcEnd: charOffset + len });
+            charOffset += len;
+            continue;
+        }
         for (const t of _getLineTokens(inputLines[li], modeKey)) {
             tokens.push(t.srcStart !== undefined
                 ? { ...t, srcStart: t.srcStart + charOffset, srcEnd: t.srcEnd + charOffset }
@@ -3486,13 +3536,43 @@ function render() {
         renderTokens.splice(renderTokens.length - spaceBreak, spaceBreak);
         spaceBreak = 0;
     };
+    // 有分頁時，空行不放在一頁的第一行（低年級模式的行間空行、原文的空行碰到換頁都略過）
+    const atPageTop = () => {
+        if (!pageLines || lineCells !== 0) return false;
+        let L = 1;
+        for (let k = resultUnicode.indexOf('\n'); k >= 0; k = resultUnicode.indexOf('\n', k + 1)) L++;
+        return L > 1 && L % pageLines === 1;
+    };
 
     tokens.forEach((t, idx) => {
         // ── 明確換行（\n 在原文中）──
         if (t.braille === '\n') {
             dropSpaceBreak();
+            if (atPageTop()) return;
             resultUnicode += '\n'; lineCells = 0;
             renderTokens.push({ ...t, isLineBreak: true, isExplicitBreak: true });
+            return;
+        }
+
+        // ── 強迫換頁：補空行，讓下一行原文從下一頁的第一行開始 ──
+        if (t.isPageMark) {
+            dropSpaceBreak();
+            if (!pageLines) { renderTokens.push({ ...t }); return; }
+            let L = (resultUnicode.match(/\n/g) || []).length + 1;   // 【換頁】這一行是輸出的第 L 行
+            const last = renderTokens[renderTokens.length - 1];
+            if (L > 1 && L % pageLines === 1 && last && last.isExplicitBreak && resultUnicode.endsWith('\n')) {
+                // 上一頁剛好排滿：【換頁】不另占一行，免得多出一整頁空白
+                resultUnicode = resultUnicode.slice(0, -1);
+                renderTokens.pop();
+                L--;
+            }
+            const pad = (pageLines - L % pageLines) % pageLines;
+            renderTokens.push({ ...t, padLines: pad });
+            for (let k = 0; k < pad; k++) {
+                resultUnicode += '\n';
+                renderTokens.push({ text: '', braille: '\n', isLineBreak: true, isAutoBreak: true, isPagePad: true });
+            }
+            lineCells = 0;
             return;
         }
 
@@ -3538,13 +3618,15 @@ function render() {
             }
             resultUnicode += '\n'; lineCells = 0;
             renderTokens.push({ text:'', braille:'\n', isLineBreak:true, isAutoBreak:true });
-            if (lgMode) {
+            let nBreak = 1;
+            if (lgMode && !atPageTop()) {
                 resultUnicode += '\n';
                 renderTokens.push({ text:'', braille:'\n', isLineBreak:true, isAutoBreak:true });
+                nBreak = 2;
             }
 
             // Bug 1 修正：若目前 token 是空格（行首），跳過它
-            if (t.isSpace) { spaceBreak = lgMode ? 2 : 1; return; }
+            if (t.isSpace) { spaceBreak = nBreak; return; }
         }
 
         spaceBreak = 0;
@@ -4644,16 +4726,43 @@ function renderParallelView(tokens) {
     const view = document.getElementById('parallel-view');
     view.innerHTML = '';
 
+    // 行數：每遇到一個斷行（自動換行或原文換行）就是點字的下一行；
+    // 空行不畫標示，但照樣算一行，跟點字輸出的行數對得起來
+    // 每頁行數（0＝不分頁）：標成「第 m 頁第 n 行」，換頁的斷行標「換頁」
+    const pageLines = Math.max(0, parseInt(document.getElementById('page-lines').value) || 0);
+    let lineNo = 1, needLineNo = true;
+    const lineLabel = n => pageLines
+        ? '第 ' + (Math.floor((n - 1) / pageLines) + 1) + ' 頁第 ' + ((n - 1) % pageLines + 1) + ' 行'
+        : '第 ' + n + ' 行';
+    const addBreak = () => {
+        const br = document.createElement('div');
+        br.className = 'line-break';
+        lineNo++; needLineNo = true;
+        if (pageLines && (lineNo - 1) % pageLines === 0) br.classList.add('page-break');
+        view.appendChild(br);
+    };
     tokens.forEach(t => {
-        if (t.isAutoBreak) {
-            const br = document.createElement('div');
-            br.className = 'line-break'; view.appendChild(br);
-            return;
-        }
+        // 換頁補的空行不畫，只在「⤓ 換頁」那格寫空幾行（行數照算）
+        if (t.isPagePad) { lineNo++; needLineNo = true; return; }
+        if (t.isAutoBreak) { addBreak(); return; }
         if (t._hiddenTrailingSpace) return;
-        if (t.isLineBreak) {
-            const br = document.createElement('div');
-            br.className = 'line-break'; view.appendChild(br);
+        if (t.isLineBreak) { addBreak(); return; }
+        if (t.isPageMark) {
+            const g = document.createElement('div');
+            g.className = 'token-group page-mark';
+            const padNote = !pageLines ? '（每頁行數是 0，不換頁）'
+                : t.padLines ? '空 ' + t.padLines + ' 行' : '';
+            g.innerHTML = `<div class="token-text">⤓ 換頁</div><div class="token-braille">${padNote}</div>`;
+            if (needLineNo) {
+                g.classList.add('has-line-no');
+                g.insertAdjacentHTML('afterbegin', `<div class="line-no" data-line="${lineNo}">${lineLabel(lineNo)}</div>`);
+                needLineNo = false;
+            }
+            g.title = '強迫換頁（點擊跳至輸入區對應位置）';
+            g.style.cursor = 'pointer';
+            const s0 = t.srcStart, s1 = t.srcEnd;
+            g.addEventListener('click', () => parallelJumpToOffset(s0, s1));
+            view.appendChild(g);
             return;
         }
         const dispB = isAscii ? unicodeToAscii(t.braille) : t.braille;
@@ -4679,6 +4788,11 @@ function renderParallelView(tokens) {
         g.innerHTML = `<div class="token-text">${escHtml(t.text)}</div>`
                     + `<div class="${brlCls}"${brlAttrs}>${escHtml(dispB)}</div>`
                     + zyHtml;
+        if (needLineNo) {
+            g.classList.add('has-line-no');
+            g.insertAdjacentHTML('afterbegin', `<div class="line-no" data-line="${lineNo}">${lineLabel(lineNo)}</div>`);
+            needLineNo = false;
+        }
 
         if (t.isZhChar) {
             g.querySelector('.zh-clickable').addEventListener('click', function(e) {
@@ -5020,6 +5134,11 @@ async function downloadParallelHtml() {
         .zh-edited .token-zhuyin{color:#bf360c !important;border-color:#ff5722 !important}
         .font-ascii{font-family:'SimBraille'}
         .line-break{display:block;width:100%;height:10px;border-top:2px solid #000;margin:10px 0}
+        .token-group{margin-top:18px}
+        .has-line-no{position:relative}
+        .line-no{position:absolute;left:0;bottom:100%;margin-bottom:1px;padding:0 4px;border-radius:3px;background:#eceff1;color:#455a64;font-size:12px;line-height:1.25;font-weight:bold;white-space:nowrap}
+        .page-break{border-top:4px double #000}
+        .page-mark{background:#eceff1 !important;border:1px dashed #78909c !important;flex-direction:row !important;gap:8px;align-items:baseline !important}.page-mark .token-text,.page-mark .token-braille{border:none;width:auto;font-size:inherit;white-space:nowrap}
     <\/style><\/head><body>${document.getElementById('parallel-view').innerHTML}<script type="application\/json" id="vi-session">${sessionJson}<\/script><\/body><\/html>`;
     const blob=new Blob([html],{type:'text/html'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
@@ -5067,7 +5186,21 @@ document.getElementById('input-text').addEventListener('input', function() {
         window._renderTimer = setTimeout(render, 200);
     }
 });
-document.getElementById('cell-limit').addEventListener('input', render);
+document.getElementById('cell-limit').addEventListener('input', () => { render(); btSaveSessionDebounced(); });
+document.getElementById('input-text').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) { e.preventDefault(); btInsertPageBreak(); }
+});
+// 每頁行數：記在這台電腦的瀏覽器，也存進校對存檔
+(function () {
+    const KEY = 'vi-bt-page-lines';
+    const el = document.getElementById('page-lines');
+    try { const v = localStorage.getItem(KEY); if (v !== null) el.value = v; } catch (e) {}
+    el.addEventListener('input', () => {
+        try { localStorage.setItem(KEY, el.value); } catch (e) {}
+        render();
+        btSaveSessionDebounced();
+    });
+})();
 
 // ════════════════════════════════════════════════════════════
 //  輸入、輸出對應（io-sync.js；docs/notes/bt-sync.md）

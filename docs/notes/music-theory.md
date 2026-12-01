@@ -48,7 +48,7 @@ ABC 寫法（`abc-parse.js` 的 `specialAnnotation`，abcjs 五線譜照常顯�
   MusicXML 匯入 `<figured-bass>`、`<harmony><numeral>`、`<function>`、譜表下方的羅馬數字文字，匯出 `<figured-bass>` 與譜表下方文字
 
 ## 文字轉點字：樂譜區塊（braille-translate.htm）
-- 「🎼 樂譜區塊」插入 `【樂譜】`…`【/樂譜】`，中間寫 ABC（可省略 X:），輸出換成點字樂譜，每行方數照「每行方數」
+- 「📋 格式調整」視窗裡的「🎼 樂譜區塊」（2026-12-01 從輸入框上方搬進去）在視窗文字的游標處插入 `【樂譜】`…`【/樂譜】`，中間寫 ABC（可省略 X:），輸出換成點字樂譜，每行方數照「每行方數」
 - 做法：`_extractMusicBlocks` 把整個區塊換成等長的一行私用區佔位字元（U+E0A0 + 區塊編號 U+E0B0+k + U+E0A1…），原文位置不變；
   render 產生 token 時遇到佔位行，換成點字樂譜的各行（`isMusic`、`isCustom`）。轉換器的 js 第一次用到才載入（`music/js/`）
 - 中文點字裡夾點字樂譜要不要加樂譜開始／結束記號，台灣沒有找到規定；目前樂譜區塊自成幾行，不加

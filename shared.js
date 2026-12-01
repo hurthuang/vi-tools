@@ -1596,6 +1596,7 @@ function initPanelResizer(opts) {
                 <button class="btn-ftb btn-fmt-run" onclick="fmtRunClean()" title="自動整理試卷格式、中英加空格、清除答題框等">✨ 自動調整</button>
                 <button class="btn-ftb btn-ftb-wrap" onclick="openWrapPanel()" title="分析並互動式預覽哪些換行可以合併">↵ 合併換行…</button>
                 <button class="btn-ftb shared-bt-only" id="btn-ftb-qnum" onclick="btFmtLayoutQuestions()" title="題號統一成「1. 」；語詞題去掉「。」、依每行方數排在同一行，一題不拆兩行；套用後中文字的點字保持不變" style="background:#546e7a!important;">🔢 題號排版</button>
+                <button class="btn-ftb shared-bt-only" id="btn-ftb-music" onclick="btInsertMusicBlock()" title="在游標處插入樂譜區塊：在【樂譜】和【/樂譜】之間寫 ABC 記譜，輸出時換成點字樂譜（BANA Music Braille Code 2015），方數照每行方數" style="background:#546e7a!important;">🎼 樂譜區塊</button>
                 <button class="btn-ftb shared-bt-only" id="btn-ftb-braille" onclick="fmtToggleBrailleInput()" title="切換點字六點直接輸入模式（Ctrl+B）" style="background:#5c6bc0!important;">⠿ 點字輸入</button>
                 <div class="ftb-sep"></div>
                 <button class="btn-ftb" id="btn-ftb-replace" style="background:#1976d2!important;" onclick="ftbToggleFindbar()" title="搜尋並取代文字">🔍 取代</button>
