@@ -34,13 +34,16 @@
    */
   function analyse(text, opts) {
     const o = opts || {};
-    const meter = parseMeter(o.meter);
+    const setMeter = parseMeter(o.meter);
     const key = { fifths: +o.key || 0, mode: 'major' };
-    const r = MB.parseBraille(text, { musicOnly: true, largeOnly: true, meter, key });
+    const r = MB.parseBraille(text, { musicOnly: true, largeOnly: true, meter: setMeter, key });
     const score = r.score;
     score.title = o.title || '';
     score.tempo = { value: 4, dots: 0, bpm: +o.tempo || 90 };
     const part = score.parts[0];
+    // 點字裡寫了拍號（例如從轉換器複製來的 ⠼⠉⠲）就照點字的，沒寫才用設定的拍號
+    const sig = part.measures[0] && part.measures[0].meter;
+    const meter = sig && sig !== setMeter && sig.num && sig.den ? sig : setMeter;
     const target = M.meterTicks(meter);
     const all = [];
     part.measures.forEach((m) => (m.voices[0] || []).forEach((ev) => all.push(ev)));
@@ -76,7 +79,7 @@
     M.resolveAlters(score);
     const events = [];
     measures.forEach((m, mi) => m.events.forEach((ev) => ev.src && ev.src.brl && events.push({ ev, mi, start: ev.src.brl[0], end: ev.src.brl[1] })));
-    return { score, events, measures, warnings: r.warnings };
+    return { score, events, measures, meter, warnings: r.warnings };
   }
 
   /** 一個音的念法：「Sol 四分音符」「升 Fa 八分音符」「四分休止符」。 */
@@ -213,6 +216,12 @@
       console.error(e);
       state = null;
     }
+    // 點字裡的拍號跟設定不同時，設定的選單跟著顯示點字的拍號（選單裡有的話）
+    if (state && state.meter) {
+      const v = state.meter.num + '/' + state.meter.den;
+      const sel = $('s-meter');
+      if (sel.value !== v && [...sel.options].some((op) => op.value === v)) sel.value = v;
+    }
     scheduleStaff();
     return state;
   }
@@ -343,10 +352,42 @@
     oscs[0].onended = () => oscs.forEach((o) => voices.splice(voices.indexOf(o), 1));
   }
   const freqOf = (n) => 440 * Math.pow(2, (M.midiOf(n) - 69) / 12);
+
+  function pianoMidis(list) {
+    const ms = new Set();
+    for (const x of list) if (x.ev.kind === 'note') for (const n of x.ev.notes) ms.add(M.midiOf(n));
+    return ms;
+  }
+  function pianoNote(n, start, dur) {
+    // 鋼琴（跟轉換器主頁同一套取樣，見 sound.js）；還沒載入好或沒有網路時先用合成音頂著
+    const midi = M.midiOf(n);
+    const buf = MB.sound.pianoBuffer(midi);
+    if (!buf) {
+      MB.sound.loadPiano(midi);
+      return tone(freqOf(n), start, dur, 0.25);
+    }
+    const c = audio();
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const gn = c.createGain();
+    const end = start + dur;
+    gn.gain.setValueAtTime(0.6, start);
+    gn.gain.setValueAtTime(0.6, end);
+    gn.gain.setTargetAtTime(0.0001, end, 0.06);
+    src.connect(gn).connect(c.destination);
+    src.start(start);
+    src.stop(Math.min(end + 0.5, start + buf.duration));
+    voices.push(src);
+    src.onended = () => voices.splice(voices.indexOf(src), 1);
+  }
+  // 常用音域（C3～C6）先在背景載入，打字回饋的第一個音就是鋼琴
+  setTimeout(() => {
+    for (let m = 48; m <= 84; m++) MB.sound.loadPiano(m);
+  }, 500);
   const secPerTick = () => 60 / (+$('s-tempo').value || 90) / (M.TPW / 4);
   function playEvent(ev, at, maxSec) {
     const dur = Math.min(M.eventTicks(ev) * secPerTick(), maxSec || 99);
-    if (ev.kind === 'note') for (const n of ev.notes) tone(freqOf(n), at, Math.max(0.08, dur - 0.03), 0.25);
+    if (ev.kind === 'note') for (const n of ev.notes) pianoNote(n, at, Math.max(0.08, dur - 0.03));
     return dur;
   }
   function beep() {
@@ -369,16 +410,22 @@
 
   // ---------- 播放 ----------
   let play = null; // {timers, last}
-  function startPlay(fromStart) {
+  let playToken = 0; // 等音色載入時又按了播放或停止：只留最後一次
+  async function startPlay(fromStart) {
     stopPlay(true);
     const a = refresh();
     if (!a || !a.events.length) return say('還沒有音符可以播放');
     const first = fromStart ? a.events[0] : eventAt(a, ta.selectionStart);
     const list = a.events.slice(a.events.indexOf(first));
+    audio();
+    const tok = ++playToken;
+    await MB.sound.readyPiano(pianoMidis(list));
+    if (tok !== playToken) return;
     const c = audio();
     let t = c.currentTime + 0.08;
     const t0 = t;
     play = { timers: [], last: list[0] };
+    if ($('s-countin').checked) t += countIn(t);
     for (const x of list) {
       const at = t;
       play.timers.push(
@@ -395,6 +442,7 @@
   }
   /** 停止：游標留在最後播放的音（再按 Ctrl+Enter 從這裡接著播）。 */
   function stopPlay(quiet, ended) {
+    playToken++;
     if (!play) return;
     play.timers.forEach(clearTimeout);
     silence();
@@ -415,7 +463,7 @@
    * 播游標所在的這一小節（摸讀跟著唱）：先打一小節的預備拍，再播這一小節，到小節線就停。
    * 游標不動、不念任何字，點字顯示器停在原處；再按一次從頭重播這一小節。
    */
-  function startMeasure(line) {
+  async function startMeasure(line) {
     stopPlay(true);
     const a = refresh();
     if (!a || !a.events.length) return say('還沒有音符可以播放');
@@ -430,6 +478,10 @@
       list = a.events.filter((x) => x.start >= ls && x.start < le);
       if (!list.length) return say('這一行沒有音符');
     }
+    audio();
+    const tok = ++playToken;
+    await MB.sound.readyPiano(pianoMidis(list));
+    if (tok !== playToken) return;
     const c = audio();
     let t = c.currentTime + 0.08;
     const t0 = t;
@@ -450,14 +502,13 @@
     $('btn-play').textContent = '■ 停止播放';
     $('status').textContent = line ? '這一行' : '第 ' + (cur.mi + 1) + ' 小節';
   }
-  /** 預備拍：一小節的拍子（6/8 打兩拍附點四分音符），第一拍較高。回傳花的秒數。 */
+  /** 預備拍：一小節的拍子（拍數算法在 sound.js，跟轉換器主頁一樣）。回傳花的秒數。 */
   function countIn(at) {
-    const m = parseMeter($('s-meter').value);
-    const compound = m.den === 8 && m.num % 3 === 0 && m.num > 3;
-    const beats = compound ? m.num / 3 : m.num;
-    const sec = (compound ? (3 * M.TPW) / 8 : M.TPW / m.den) * secPerTick();
-    for (let i = 0; i < beats; i++) tone(i ? 1000 : 1500, at + i * sec, 0.04, 0.2, 'sine');
-    return beats * sec;
+    const meter = (state && state.meter) || parseMeter($('s-meter').value);
+    return MB.sound.countIn(audio(), at, meter, secPerTick(), (o) => {
+      voices.push(o);
+      o.onended = () => voices.splice(voices.indexOf(o), 1);
+    });
   }
 
   // ---------- 輸入與回饋 ----------

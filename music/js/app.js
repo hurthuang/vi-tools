@@ -953,7 +953,7 @@
   }
 
   // ---------- 播放 ----------
-  const SOUNDFONT_URL = 'https://cdn.jsdelivr.net/gh/paulrosen/midi-js-soundfonts@cbd6b6f6d1af89ebfb69402860741288f08ff8b7/abcjs/';
+  const SOUNDFONT_URL = MB.sound.SOUNDFONT_URL; // 網址寫在 sound.js（學生練習頁共用）
   let synth = null;
   let timing = null;
   let audioCtx = null;
@@ -1052,12 +1052,14 @@
     if (!window.ABCJS || !state.visual) return playerStatus('沒有可播放的樂譜。');
     if (!ABCJS.synth.supportsAudio()) return playerStatus('這個瀏覽器不支援音訊播放。');
     stopPlay();
+    const token = ++measureToken;
     try {
       const { vis, warp } = await prepareSynth();
-      timing = new ABCJS.TimingCallbacks(vis, {
+      if (token !== measureToken) return;
+      const t = (timing = new ABCJS.TimingCallbacks(vis, {
         qpm: vis.getBpm() * warp,
         eventCallback: onPlayEvent,
-      });
+      }));
       // 從游標處播放：找出該音在演奏順序（反覆展開後）第一次出現的時間點
       let startSec = 0;
       if (from && from.id) {
@@ -1072,10 +1074,18 @@
       // 游標要跟著播放的編輯區：目前在哪個編輯區就用哪個，否則用最後使用的編輯區
       const act = document.activeElement;
       state.playEditor = act === abcTA ? 'abc' : act === brlTA ? 'brl' : state.lastEditor || null;
-      if (startSec) synth.seek(startSec, 'seconds');
-      synth.start();
-      if (startSec) timing.start(startSec, 'seconds');
-      else timing.start();
+      // 勾了預備拍：先打一小節的拍子再開始
+      const wait = $('count-in').checked ? countIn(vis, warp, startSec && from ? from.mi : 0) : 0;
+      const s = synth;
+      measureTimers.push(
+        setTimeout(() => {
+          if (synth !== s || timing !== t) return;
+          if (startSec) synth.seek(startSec, 'seconds');
+          synth.start();
+          if (startSec) timing.start(startSec, 'seconds');
+          else timing.start();
+        }, wait)
+      );
       playerStatus(startSec && from.number != null ? '從第 ' + from.number + ' 小節播放中' : '播放中');
       $('btn-play').textContent = '▶ 重新播放';
     } catch (e) {
@@ -1132,7 +1142,8 @@
       timing = t;
       state.measurePlay = ids;
       state.playEditor = null;
-      const wait = $('count-in').checked ? countIn(vis, warp) : 0;
+      const firstInfo = timingInfos(list[a]).find((i) => ids.has(i.id));
+      const wait = $('count-in').checked ? countIn(vis, warp, firstInfo ? firstInfo.mi : 0) : 0;
       const s = synth;
       measureTimers.push(
         setTimeout(() => {
@@ -1150,26 +1161,21 @@
       playerStatus('無法播放：' + (e && e.message ? e.message : '載入音色失敗（需要網路連線）'));
     }
   }
-  /** 預備拍：一小節的拍子（6/8 打兩拍），第一拍較高。回傳毫秒數。 */
-  function countIn(vis, warp) {
-    const beats = (vis.getBeatsPerMeasure && vis.getBeatsPerMeasure()) || 4;
-    const sec = vis.millisecondsPerMeasure() / warp / beats / 1000;
-    const t0 = audioCtx.currentTime + 0.05;
-    for (let i = 0; i < beats; i++) {
-      const at = t0 + i * sec;
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      o.frequency.value = i ? 1000 : 1500;
-      g.gain.setValueAtTime(0.0001, at);
-      g.gain.exponentialRampToValueAtTime(0.3, at + 0.005);
-      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
-      o.connect(g).connect(audioCtx.destination);
-      o.start(at);
-      o.stop(at + 0.08);
+  /**
+   * 預備拍：開始的那一小節的拍號打一小節（拍數算法在 sound.js，跟學生練習頁一樣）。回傳毫秒數。
+   * 速度照 abcjs 實際播放的速度：第一小節的毫秒數 ÷ 第一個拍號的 tick 數。
+   */
+  function countIn(vis, warp, mi) {
+    const M = MB.model;
+    const part = state.score && state.score.parts[0];
+    const first = (part && M.meterAt(part, 0)) || { num: 4, den: 4 };
+    const meter = (part && M.meterAt(part, Math.max(0, mi || 0))) || first;
+    const secPerTick = vis.millisecondsPerMeasure() / warp / 1000 / M.meterTicks(first);
+    const sec = MB.sound.countIn(audioCtx, audioCtx.currentTime + 0.05, meter, secPerTick, (o) => {
       clicks.push(o);
       o.onended = () => clicks.splice(clicks.indexOf(o), 1);
-    }
-    return 50 + beats * sec * 1000;
+    });
+    return 50 + sec * 1000;
   }
   function onPlayEvent(ev) {
     const measure = state.measurePlay;

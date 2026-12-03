@@ -102,7 +102,7 @@
         <label><input type="checkbox" id="s-echo" checked> 打完一個音就播放</label>
         <label><input type="checkbox" id="s-speak" checked> 打完一個音就念出音名和時值</label>
         <label><input type="checkbox" id="s-tts"> 用瀏覽器語音念（沒有開報讀軟體時）</label>
-        <label><input type="checkbox" id="s-countin" checked> 播這一小節、這一行前先打預備拍</label>
+        <label><input type="checkbox" id="s-countin" checked> 播放前先打預備拍</label>
         <label><input type="checkbox" id="six-key" checked> 六點輸入（F D S J K L 同時按，需要英文輸入法）</label>
       </div>
     </details>
@@ -123,7 +123,7 @@
           <li><kbd>Ctrl</kbd>+<kbd>Enter</kbd>：從游標所在的音開始播放；播放中再按一次停止</li>
           <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>：從頭播放</li>
           <li><kbd>空白</kbd>+<kbd>;</kbd>（空白＋點 8，六點輸入時）：同 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> 從頭播放，兩鍵先按哪個都可以。點字顯示器要用空白＋點 8，請在 NVDA 選單 &gt; 偏好設定 &gt; 輸入手勢 &gt;「模擬系統鍵盤按鍵」新增 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>，再按點顯器的空白＋點 8（這個設定在所有程式都有效，例如在 Word 會插入分欄符號）</li>
-          <li><kbd>Alt</kbd>+<kbd>Enter</kbd>：播游標所在的這一小節，給摸讀跟著唱。先打一小節的預備拍（可以在設定關掉），播到小節線就停；播放時游標不動、不念，點字顯示器停在原處。再按一次重播；要換小節，按點字顯示器上那一格的游標定位鍵，再按 <kbd>Alt</kbd>+<kbd>Enter</kbd></li>
+          <li><kbd>Alt</kbd>+<kbd>Enter</kbd>：播游標所在的這一小節，給摸讀跟著唱。先打一小節的預備拍（可以在設定關掉；從頭播放、從游標播放也一樣），播到小節線就停；播放時游標不動、不念，點字顯示器停在原處。再按一次重播；要換小節，按點字顯示器上那一格的游標定位鍵，再按 <kbd>Alt</kbd>+<kbd>Enter</kbd></li>
           <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>：播游標所在的這一行點字，其他同上（預備拍、播到行尾停、游標不動、再按一次重播）。點字顯示器要用，同樣在 NVDA 輸入手勢新增 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd></li>
           <li><kbd>空白</kbd>+<kbd>A</kbd>（空白＋點 7，六點輸入時）：同 <kbd>Alt</kbd>+<kbd>Enter</kbd>。點字顯示器要用空白＋點 7，同上在 NVDA 輸入手勢「模擬系統鍵盤按鍵」新增 <kbd>Alt</kbd>+<kbd>Enter</kbd></li>
           <li><kbd>Esc</kbd>：停止播放，游標停在最後播放的音（播這一小節時游標不動）</li>
@@ -145,6 +145,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/abcjs/6.7.1/abcjs-basic-min.js"></script>
   <script src="js/brf.js?v=63"></script>
   <script src="js/model.js?v=63"></script>
+  <script src="js/sound.js?v=1"></script>
   <script src="js/durations.js?v=63"></script>
   <script src="js/abc-parse.js?v=63"></script>
   <script src="js/braille-write.js?v=63"></script>
@@ -153,6 +154,6 @@
   <script src="js/xml.js?v=63"></script>
   <script src="js/musicxml.js?v=63"></script>
   <script src="js/describe.js?v=63"></script>
-  <script src="js/student.js?v=64"></script>
+  <script src="js/student.js?v=68"></script>
 </body>
 </html>
