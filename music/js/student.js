@@ -185,7 +185,7 @@
     },
   };
   const FIELDS = { 's-title': 'title', 's-meter': 'meter', 's-key': 'key', 's-tempo': 'tempo', 's-bars': 'bars', 's-names': 'names' };
-  const CHECKS = { 's-echo': 'echo', 's-speak': 'speak', 's-tts': 'tts', 'six-key': 'sixKey', 's-staff': 'staff' };
+  const CHECKS = { 's-echo': 'echo', 's-speak': 'speak', 's-tts': 'tts', 'six-key': 'sixKey', 's-staff': 'staff', 's-countin': 'countIn' };
   const saved = store.get();
   for (const [id, k] of Object.entries(FIELDS)) if (saved[k] != null) $(id).value = saved[k];
   for (const [id, k] of Object.entries(CHECKS)) if (saved[k] != null) $(id).checked = !!saved[k];
@@ -399,13 +399,65 @@
     play.timers.forEach(clearTimeout);
     silence();
     const last = play.last;
+    const measure = play.measure;
     play = null;
     $('btn-play').textContent = '▶ 播放';
     if (quiet) return;
+    // 播這一小節：游標不動、不念，點字顯示器停在學生摸讀的地方
+    if (measure) return markStaff();
     if (ended) return say('播放結束');
     if (last) ta.setSelectionRange(last.start, last.start);
     markStaff();
     say('停止' + (last ? '，在' + (state ? '第 ' + (last.mi + 1) + ' 小節，' : '') + noteText(last.ev, $('s-names').value) : ''));
+  }
+
+  /**
+   * 播游標所在的這一小節（摸讀跟著唱）：先打一小節的預備拍，再播這一小節，到小節線就停。
+   * 游標不動、不念任何字，點字顯示器停在原處；再按一次從頭重播這一小節。
+   */
+  function startMeasure(line) {
+    stopPlay(true);
+    const a = refresh();
+    if (!a || !a.events.length) return say('還沒有音符可以播放');
+    const cur = eventAt(a, ta.selectionStart);
+    let list = a.events.filter((x) => x.mi === cur.mi);
+    if (line) {
+      // 播這一行：游標所在那一行點字裡的音
+      const v = ta.value;
+      const ls = v.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+      let le = v.indexOf('\n', ta.selectionStart);
+      if (le < 0) le = v.length;
+      list = a.events.filter((x) => x.start >= ls && x.start < le);
+      if (!list.length) return say('這一行沒有音符');
+    }
+    const c = audio();
+    let t = c.currentTime + 0.08;
+    const t0 = t;
+    play = { timers: [], last: list[0], measure: true };
+    if ($('s-countin').checked) t += countIn(t);
+    for (const x of list) {
+      const at = t;
+      play.timers.push(
+        setTimeout(() => {
+          if (!play) return;
+          play.last = x;
+          markStaff(x.ev.id);
+        }, (at - t0) * 1000)
+      );
+      t += playEvent(x.ev, at);
+    }
+    play.timers.push(setTimeout(() => stopPlay(false, true), (t - t0) * 1000 + 200));
+    $('btn-play').textContent = '■ 停止播放';
+    $('status').textContent = line ? '這一行' : '第 ' + (cur.mi + 1) + ' 小節';
+  }
+  /** 預備拍：一小節的拍子（6/8 打兩拍附點四分音符），第一拍較高。回傳花的秒數。 */
+  function countIn(at) {
+    const m = parseMeter($('s-meter').value);
+    const compound = m.den === 8 && m.num % 3 === 0 && m.num > 3;
+    const beats = compound ? m.num / 3 : m.num;
+    const sec = (compound ? (3 * M.TPW) / 8 : M.TPW / m.den) * secPerTick();
+    for (let i = 0; i < beats; i++) tone(i ? 1000 : 1500, at + i * sec, 0.04, 0.2, 'sine');
+    return beats * sec;
   }
 
   // ---------- 輸入與回饋 ----------
@@ -439,7 +491,10 @@
   // 看實體按鍵位置（e.code），不看字母：點顯器經 NVDA 電腦點字表送進來的字母（⠙ → d）
   // 沒有 code，要照常輸入，不能被當成六點鍵攔走。
   const KEYS = { KeyF: 1, KeyD: 2, KeyS: 3, KeyJ: 4, KeyK: 5, KeyL: 6 };
-  let spaceHeld = false, semiHeld = false, playChord = false;
+  // 空白＋點8（;）從頭播放、空白＋點7（A）播這一小節：這三個鍵放開時才輸入，按過組合鍵就不輸入
+  const COMBO = { Space: '⠀', Semicolon: ';', KeyA: 'a' };
+  const held = new Set();
+  let playChord = false;
   let chord = 0;
   const down = new Set();
   function insert(text) {
@@ -461,6 +516,11 @@
   }
   ta.addEventListener('keydown', (e) => {
     const k = (e.key || '').toLowerCase();
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'Enter') {
+      e.preventDefault();
+      startMeasure(e.shiftKey);
+      return;
+    }
     if (e.ctrlKey && e.key === 'Enter') {
       e.preventDefault();
       if (play && !e.shiftKey) stopPlay();
@@ -492,16 +552,18 @@
     }
     if (!$('six-key').checked || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Process') return say('六點輸入需要英文輸入法，請先切換輸入法');
-    // 空白＋點8（; 鍵）：同 Ctrl+Shift+Enter 從頭播放，兩鍵先按哪個都可以
-    // （點顯器在 NVDA 輸入手勢把空白＋點8 設成 Ctrl+Shift+Enter）
-    if (e.code === 'Space' || e.code === 'Semicolon') {
+    // 空白＋點8（; 鍵）：同 Ctrl+Shift+Enter 從頭播放；空白＋點7（A 鍵）：同 Alt+Enter 播這一小節；
+    // 兩鍵先按哪個都可以（點顯器在 NVDA 輸入手勢把空白＋點8 設成 Ctrl+Shift+Enter、空白＋點7 設成 Alt+Enter）
+    if (COMBO[e.code]) {
       e.preventDefault();
       if (e.repeat) return;
-      if (e.code === 'Space') spaceHeld = true;
-      else semiHeld = true;
-      if (spaceHeld && semiHeld) {
+      held.add(e.code);
+      if (held.has('Space') && held.has('Semicolon')) {
         playChord = true;
         startPlay(true);
+      } else if (held.has('Space') && held.has('KeyA')) {
+        playChord = true;
+        startMeasure();
       }
       return;
     }
@@ -514,14 +576,13 @@
   });
   ta.addEventListener('keyup', (e) => {
     if (!$('six-key').checked) return;
-    if (e.code === 'Space' || e.code === 'Semicolon') {
-      if (!spaceHeld && !semiHeld) return;
+    if (COMBO[e.code]) {
+      if (!held.has(e.code)) return;
       e.preventDefault();
-      // 單獨放開才輸入：空白＝空方，; 照原本的字元輸入（會換成點字）；按過空白＋點8 就都不輸入
-      if (!playChord) insert(e.code === 'Space' ? '⠀' : ';');
-      if (e.code === 'Space') spaceHeld = false;
-      else semiHeld = false;
-      if (!spaceHeld && !semiHeld) playChord = false;
+      // 單獨放開才輸入：空白＝空方，; 和 a 照原本的字元輸入（會換成點字）；按過組合鍵就都不輸入
+      if (!playChord) insert(COMBO[e.code]);
+      held.delete(e.code);
+      if (!held.size) playChord = false;
       return;
     }
     if (!KEYS[e.code]) return;
@@ -535,7 +596,8 @@
   // 移動游標時，五線譜標示游標所在的音
   for (const ev of ['keyup', 'click', 'focus']) ta.addEventListener(ev, () => !play && markStaff());
   ta.addEventListener('blur', () => {
-    spaceHeld = semiHeld = playChord = false;
+    held.clear();
+    playChord = false;
     down.clear();
     chord = 0;
   });
@@ -543,6 +605,8 @@
   // ---------- 按鈕 ----------
   $('btn-play').addEventListener('click', () => (play ? stopPlay() : startPlay(false)));
   $('btn-play-all').addEventListener('click', () => startPlay(true));
+  $('btn-play-measure').addEventListener('click', () => startMeasure());
+  $('btn-play-line').addEventListener('click', () => startMeasure(true));
   $('btn-stop').addEventListener('click', () => stopPlay());
   for (const id of [...Object.keys(FIELDS), ...Object.keys(CHECKS)]) $(id).addEventListener('change', () => (save(), refresh()));
 

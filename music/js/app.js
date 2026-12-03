@@ -113,6 +113,7 @@
     if (settings.brlMode) $('brl-mode').value = settings.brlMode;
     if (settings.brfUpper) $('opt-brf-upper').checked = true;
     if (settings.sixKey === false) $('six-key').checked = false;
+    if (settings.countIn === false) $('count-in').checked = false;
     if (settings.paperFit) $('paper-fit').value = settings.paperFit;
     if (settings.paperAnnot) $('paper-annot').value = settings.paperAnnot;
     if (settings.paperPerLine != null) $('paper-per-line').value = settings.paperPerLine;
@@ -150,6 +151,7 @@
       echoInput: $('echo-input').checked,
       echoCaret: $('echo-caret').checked,
       echoScope: $('echo-scope').value,
+      countIn: $('count-in').checked,
       solfege: $('solfege').checked,
       dualNames: $('dual-names').value,
       dualSize: $('dual-size').value,
@@ -294,6 +296,7 @@
         id: ev.id,
         ev,
         number: numbers[c.mi],
+        mi: c.mi,
         hand: c.part.hand,
         abc: abcOf ? abcOf(ev) : null,
         brl: brlOf ? brlOf(ev) : null,
@@ -870,9 +873,14 @@
     return MB.describe.describeEvent(inf.ev, { number: inf.number, hand: inf.hand }, { solfege: $('solfege').checked });
   }
 
+  let lastCaret = '';
   function onCaret(which) {
     if (state.followingPlay) return; // 播放時程式移動的游標
     const ta = which === 'abc' ? abcTA : brlTA;
+    // 游標沒動（例如放開 Alt+Enter、Ctrl+Enter）就不再報：報讀的訊息會蓋掉點字顯示器上正在摸讀的那一行
+    const pos = which + ':' + ta.selectionStart + ':' + ta.selectionEnd + ':' + ta.value.length;
+    if (pos === lastCaret) return;
+    lastCaret = pos;
     const inf = findByPos(which, ta.selectionStart);
     if (inf && inf !== state.current) {
       select(inf, which);
@@ -1007,35 +1015,45 @@
     return best ? state.infos.find((x) => x.id === best) : null;
   }
 
+  /** 準備合成器（同一份樂譜、同一速度時沿用上次的）。回傳 {vis, warp}。 */
+  async function prepareSynth() {
+    const warp = +$('speed').value / 100;
+    const perf = performance();
+    const vis = perf ? perf.visual : state.visual;
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    await audioCtx.resume();
+    if (primed && primed.vis === vis && primed.warp === warp) synth = primed.synth;
+    else {
+      primed = null;
+      playerStatus(soundLoaded ? '準備播放…' : '載入音色中…');
+      const s = new ABCJS.synth.CreateSynth();
+      await s.init({
+        audioContext: audioCtx,
+        visualObj: vis,
+        millisecondsPerMeasure: vis.millisecondsPerMeasure() / warp,
+        // 鋼琴音色固定用 jsDelivr 上指定版本的檔案（內容與 abcjs 預設的 paulrosen.github.io 相同），
+        // 視障輔助工具集桌面版會把這個網址改給內附的檔案，離線也能播放
+        options: { program: 0, soundFontUrl: SOUNDFONT_URL },
+      });
+      await s.prime();
+      soundLoaded = true;
+      primed = { vis, warp, synth: s };
+      synth = s;
+    }
+    return { vis, warp };
+  }
+  /** 播放時間表裡的一個時間點 → 原本的事件（可能有好幾個聲部）。 */
+  function timingInfos(ev) {
+    const ends = ev.endCharArray || [];
+    return (ev.startCharArray || []).map((s, k) => infoFromPerf(s, ends[k])).filter(Boolean);
+  }
   /** from：從這個事件開始播放（沒有就從頭）。 */
   async function play(from) {
     if (!window.ABCJS || !state.visual) return playerStatus('沒有可播放的樂譜。');
     if (!ABCJS.synth.supportsAudio()) return playerStatus('這個瀏覽器不支援音訊播放。');
     stopPlay();
-    const warp = +$('speed').value / 100;
-    const perf = performance();
-    const vis = perf ? perf.visual : state.visual;
     try {
-      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-      await audioCtx.resume();
-      if (primed && primed.vis === vis && primed.warp === warp) synth = primed.synth;
-      else {
-        primed = null;
-        playerStatus(soundLoaded ? '準備播放…' : '載入音色中…');
-        const s = new ABCJS.synth.CreateSynth();
-        await s.init({
-          audioContext: audioCtx,
-          visualObj: vis,
-          millisecondsPerMeasure: vis.millisecondsPerMeasure() / warp,
-          // 鋼琴音色固定用 jsDelivr 上指定版本的檔案（內容與 abcjs 預設的 paulrosen.github.io 相同），
-          // 視障輔助工具集桌面版會把這個網址改給內附的檔案，離線也能播放
-          options: { program: 0, soundFontUrl: SOUNDFONT_URL },
-        });
-        await s.prime();
-        soundLoaded = true;
-        primed = { vis, warp, synth: s };
-        synth = s;
-      }
+      const { vis, warp } = await prepareSynth();
       timing = new ABCJS.TimingCallbacks(vis, {
         qpm: vis.getBpm() * warp,
         eventCallback: onPlayEvent,
@@ -1065,10 +1083,101 @@
       playerStatus('無法播放：' + (e && e.message ? e.message : '載入音色失敗（需要網路連線）'));
     }
   }
+  /**
+   * 播游標所在的這一小節（摸讀跟著唱）：先打一小節的預備拍，再播這一小節（所有聲部），到小節線就停。
+   * 游標不動、不念，點字顯示器停在原處；再按一次重播。小節在反覆裡出現好幾次時播第一次。
+   */
+  let measureTimers = [];
+  const clicks = [];
+  let measureToken = 0; // 連按時只留最後一次（前一次可能還在等音色載入）
+  function playMeasure(from) {
+    if (!from || from.mi == null) return playerStatus('請先把游標移到要播放的小節。');
+    return playIds(new Set(state.infos.filter((i) => i.mi === from.mi).map((i) => i.id)), '這一小節沒有聲音。');
+  }
+  /** 播游標所在的這一行（點字區就是點字的這一行，ABC 區就是 ABC 的這一行），其他同「播這一小節」。 */
+  function playLine() {
+    const act = document.activeElement;
+    const which = act === abcTA ? 'abc' : act === brlTA ? 'brl' : state.lastEditor;
+    if (!which) return playerStatus('請先把游標移到點字或 ABC 編輯區。');
+    const ta = which === 'abc' ? abcTA : brlTA;
+    const v = ta.value;
+    const c = ta.selectionStart;
+    const ls = v.lastIndexOf('\n', c - 1) + 1;
+    let le = v.indexOf('\n', c);
+    if (le < 0) le = v.length;
+    const ids = new Set(state.infos.filter((i) => i[which] && i[which][0] >= ls && i[which][0] < le).map((i) => i.id));
+    if (!ids.size) return playerStatus('這一行沒有音符。');
+    return playIds(ids, '這一行沒有聲音。');
+  }
+  /** 播放這些事件（連續的一段）：預備拍 → 從第一個播到不屬於它們的下一個音為止。 */
+  async function playIds(ids, emptyMsg) {
+    if (!window.ABCJS || !state.visual) return playerStatus('沒有可播放的樂譜。');
+    if (!ABCJS.synth.supportsAudio()) return playerStatus('這個瀏覽器不支援音訊播放。');
+    stopPlay();
+    const token = ++measureToken;
+    try {
+      const { vis, warp } = await prepareSynth();
+      if (token !== measureToken) return;
+      const t = new ABCJS.TimingCallbacks(vis, { qpm: vis.getBpm() * warp, eventCallback: onPlayEvent });
+      const list = t.noteTimings || [];
+      const inMeasure = (ev) => timingInfos(ev).some((i) => ids.has(i.id));
+      const a = list.findIndex(inMeasure);
+      if (a < 0) {
+        stopPlay();
+        return playerStatus(emptyMsg);
+      }
+      const b = list.findIndex((ev, k) => k > a && timingInfos(ev).length && !inMeasure(ev));
+      const startSec = list[a].milliseconds / 1000;
+      const lenMs = b > 0 ? list[b].milliseconds - list[a].milliseconds : null;
+      timing = t;
+      state.measurePlay = ids;
+      state.playEditor = null;
+      const wait = $('count-in').checked ? countIn(vis, warp) : 0;
+      const s = synth;
+      measureTimers.push(
+        setTimeout(() => {
+          if (synth !== s || timing !== t) return;
+          if (startSec) synth.seek(startSec, 'seconds');
+          synth.start();
+          if (startSec) timing.start(startSec, 'seconds');
+          else timing.start();
+          if (lenMs != null) measureTimers.push(setTimeout(() => stopPlay(), lenMs));
+        }, wait)
+      );
+      $('btn-play').textContent = '▶ 重新播放';
+    } catch (e) {
+      console.error(e);
+      playerStatus('無法播放：' + (e && e.message ? e.message : '載入音色失敗（需要網路連線）'));
+    }
+  }
+  /** 預備拍：一小節的拍子（6/8 打兩拍），第一拍較高。回傳毫秒數。 */
+  function countIn(vis, warp) {
+    const beats = (vis.getBeatsPerMeasure && vis.getBeatsPerMeasure()) || 4;
+    const sec = vis.millisecondsPerMeasure() / warp / beats / 1000;
+    const t0 = audioCtx.currentTime + 0.05;
+    for (let i = 0; i < beats; i++) {
+      const at = t0 + i * sec;
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.frequency.value = i ? 1000 : 1500;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.3, at + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(at);
+      o.stop(at + 0.08);
+      clicks.push(o);
+      o.onended = () => clicks.splice(clicks.indexOf(o), 1);
+    }
+    return 50 + beats * sec * 1000;
+  }
   function onPlayEvent(ev) {
+    const measure = state.measurePlay;
+    // 已經停止（播這一小節到小節線停下後，abcjs 可能還會送下一個音或結束）就不理它
+    if (!timing) return 'continue';
     if (!ev) {
       stopPlay();
-      playerStatus('播放結束');
+      if (measure == null) playerStatus('播放結束');
       return 'continue';
     }
     const starts = ev.startCharArray || [];
@@ -1078,6 +1187,11 @@
       const inf = infoFromPerf(s, ends[k]);
       if (inf) hits.push(inf);
     });
+    // 播這一小節／這一行：到了範圍外的下一個音就停（計時器之外的保險）
+    if (measure != null && hits.length && !hits.some((h) => measure.has(h.id))) {
+      stopPlay();
+      return 'continue';
+    }
     // 在原本的五線譜上標示（播放用的是展開後的隱藏樂譜）；用事件 id 對應，不轉點字的聲部也一起標示
     const ids = new Set();
     const perf = state.perf;
@@ -1089,7 +1203,7 @@
     for (const n of state.noteEls) if (n.id && ids.has(n.id)) n.els.forEach((el) => el && el.classList && el.classList.add('playing'));
     brlEd.setMarks(hits.filter((h) => h.brl).map((h) => ({ start: h.brl[0], end: h.brl[1], cls: 'play' })));
     abcEd.setMarks(hits.filter((h) => h.abc).map((h) => ({ start: h.abc[0], end: h.abc[1], cls: 'play' })));
-    if (hits[0] && hits[0].brl) brlEd.reveal(hits[0].brl[0]);
+    if (hits[0] && hits[0].brl && measure == null) brlEd.reveal(hits[0].brl[0]);
     if (state.dual) state.dual.playing(hits[0] && hits[0].id);
     // 游標跟著播放：開始播放時所在的編輯區，游標移到正在播放的音（停止後從這裡按 Ctrl+Enter 可以接著播）
     const ed = state.playEditor;
@@ -1103,6 +1217,17 @@
     return undefined;
   }
   function stopPlay() {
+    measureToken++;
+    measureTimers.forEach(clearTimeout);
+    measureTimers = [];
+    state.measurePlay = null;
+    for (const o of clicks.slice()) {
+      try {
+        o.stop();
+      } catch (e) {
+        /* 已停止 */
+      }
+    }
     if (synth) {
       try {
         synth.stop();
@@ -1217,6 +1342,14 @@
       stopPlay();
       playerStatus('已停止');
     } else play(cursorInfo());
+  });
+
+  // Alt+Enter：播游標所在的這一小節；Alt+Shift+Enter：播這一行（先打預備拍；游標不動、不念，給摸讀跟著唱）；再按一次重播
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    if (e.shiftKey) playLine();
+    else playMeasure(cursorInfo());
   });
 
   // ---------- 語音 ----------
@@ -1649,7 +1782,7 @@
       else convertFromAbc();
     });
   }
-  for (const id of ['auto-speak', 'solfege', 'echo-input', 'echo-caret', 'echo-scope']) $(id).addEventListener('change', saveSettings);
+  for (const id of ['auto-speak', 'solfege', 'echo-input', 'echo-caret', 'echo-scope', 'count-in']) $(id).addEventListener('change', saveSettings);
   // 六點輸入預設開啟；使用者關掉後記住（工具集的浮動面板另外記，見下方）
   $('six-key').addEventListener('change', () => {
     settings.sixKey = $('six-key').checked;
@@ -1734,6 +1867,8 @@
       if (id === 'paper-all' && state.score) renderMarks(marksScore());
     });
   $('btn-play').addEventListener('click', () => play());
+  $('btn-play-measure').addEventListener('click', () => playMeasure(cursorInfo()));
+  $('btn-play-line').addEventListener('click', () => playLine());
   $('btn-stop').addEventListener('click', () => {
     stopPlay();
     playerStatus('已停止');

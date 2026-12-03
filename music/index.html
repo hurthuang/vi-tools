@@ -104,9 +104,12 @@
         <h2 id="h-preview">五線譜預覽</h2>
         <div class="pane-tools player" role="group" aria-label="播放">
           <button type="button" id="btn-play" class="primary" aria-keyshortcuts="Control+Enter">▶ 播放</button>
+          <button type="button" id="btn-play-measure" aria-keyshortcuts="Alt+Enter">🔁 播這一小節</button>
+          <button type="button" id="btn-play-line" aria-keyshortcuts="Alt+Shift+Enter">🔁 播這一行</button>
           <button type="button" id="btn-stop">■ 停止</button>
+          <label><input type="checkbox" id="count-in" checked> 預備拍</label>
           <label>速度
-            <input type="range" id="speed" min="50" max="150" step="10" value="100" aria-valuetext="100%">
+            <input type="range" id="speed" min="20" max="150" step="10" value="100" aria-valuetext="100%">
             <output id="speed-out">100%</output>
           </label>
           <span class="sep" aria-hidden="true"></span>
@@ -282,6 +285,8 @@
         <h3>播放與快速鍵</h3>
         <ul>
           <li><kbd>Ctrl</kbd>+<kbd>Enter</kbd>：從游標所在的音開始播放（ABC 或點字編輯區），播放時游標跟著移動；再按一次或按 <kbd>Esc</kbd> 停止。停止後游標留在最後播放的音，再按 <kbd>Ctrl</kbd>+<kbd>Enter</kbd> 可以接著播。</li>
+          <li><kbd>Alt</kbd>+<kbd>Enter</kbd>：播游標所在的這一小節（所有聲部），給摸讀跟著唱。先打一小節的預備拍（取消勾選「預備拍」就不打），播到小節線就停；播放時游標不動、不念，點字顯示器停在原處。再按一次重播；要換小節，按點字顯示器上那一格的游標定位鍵，再按 <kbd>Alt</kbd>+<kbd>Enter</kbd>。點字顯示器可以在 NVDA 選單 &gt; 偏好設定 &gt; 輸入手勢 &gt;「模擬系統鍵盤按鍵」新增 <kbd>Alt</kbd>+<kbd>Enter</kbd>，設成顯示器的按鍵（例如空白＋點 7）。</li>
+          <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>：播游標所在的這一行（點字區是點字的這一行，ABC 區是 ABC 的這一行），其他同上：先打預備拍、播到行尾就停、游標不動、再按一次重播。</li>
           <li>「輸入時播放音符」：打完一個音就聽到它；「移動游標時播放音符」：逐音檢查時聽音高。「播放範圍」可選游標所在聲部，或同一時間所有聲部。</li>
           <li>使用報讀軟體時，在任一編輯區移動游標，會報出該音的小節、時值、音高與點位。</li>
         </ul>
@@ -337,6 +342,6 @@
   <script src="../voice-settings.js"></script>
   <script src="../speech-block.js"></script>
   <script src="../vtdoc.js"></script>
-  <script src="js/app.js?v=65"></script>
+  <script src="js/app.js?v=66"></script>
 </body>
 </html>
