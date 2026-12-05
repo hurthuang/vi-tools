@@ -378,6 +378,17 @@ select.setting-select {
 #split-list input[type=text] { font: inherit; width: 13em; }
 #split-list select, #split-list button { font: inherit; font-size: .8rem; }
 #split-list .split-preview { flex: 1 1 100%; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#split-list .split-sents { flex: 1 1 100%; margin: 2px 0 4px; padding-left: 1.6em; }
+#split-list .split-sents li { border-bottom: 1px dashed #ddd; padding: 2px 4px; }
+#split-list .split-sents .split-stext { flex: 1 1 60%; }
+.rf-fixed { text-decoration: underline dotted; text-underline-offset: 3px; }
+#tts-text-display .tts-sent.rf-fixed { text-decoration: underline dotted; text-underline-offset: 3px; }
+#tts-readings h3 { font-size: .9rem; margin: 8px 0 2px; }
+#tts-readings ol { margin: 0; padding-left: 1.6em; font-size: .85rem; }
+#tts-readings li { margin: 2px 0; }
+#tts-readings li button { font-size: .8rem; margin-left: 4px; }
+#tts-readings .rf-help { font-size: .82rem; opacity: .8; margin: 4px 0; }
+#tts-readings .rf-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
 #tts-bilingual > summary { cursor: pointer; font-size: .88rem; }
 #tts-bilingual-controls .vs-controls { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; font-size: .88rem; }
 #tts-bilingual-controls label[hidden] { display: none; }
@@ -597,6 +608,7 @@ input[type=range] { accent-color: var(--accent2); }
 <script src="exam-split.js"></script>
 <script src="html-table.js"></script>
 <script src="vtdoc.js"></script>
+<script src="reading-fix.js"></script>
 <script src="voice-settings.js"></script>
 <script src="desktop-audio.js"></script>
 </head>
@@ -854,6 +866,13 @@ input[type=range] { accent-color: var(--accent2); }
       <details id="tts-bilingual">
         <summary>中英語音設定</summary>
         <div id="tts-bilingual-controls"></div>
+      </details>
+      <details id="tts-readings">
+        <summary>改念法<span id="rf-count"></span></summary>
+        <p class="rf-help">試聽時念錯了：按 <kbd>Ctrl</kbd>+<kbd>M</kbd> 記下正在念的句子（不會停），聽完再到「待修正」一句一句改；
+          在朗讀區的句子上按 <kbd>F2</kbd> 直接改。念法只影響朗讀和音檔，原文、點字卷不變。
+          開中繼檔時，「只改這一處」「這份文件」的念法存在中繼檔裡（按「存回中繼檔」才寫進去）；「我的念法字典」存在這個瀏覽器，所有文件都套用。</p>
+        <div id="rf-panel"></div>
       </details>
       <!-- 分段匯出：只在桌面版（vitoolsDesktop.features 含 'batch'）顯示 -->
       <details id="tts-split" hidden>
@@ -1597,6 +1616,7 @@ function switchTab(name) {
 //  朗讀（Web Speech API）
 // ════════════════════════════════════════════════════════════
 let _ttsSentences = [];
+let _ttsSpeakRaw  = [];   // 還沒改念法的句子（改念法對話框用）
 let _ttsCharMap   = [];
 let _ttsLastIdx   = -1;
 let _ttsStartIdx  = 0;   // 點擊設定的起始句子
@@ -1612,7 +1632,7 @@ function buildTtsDisplay() {
   // 文件有算式時，依「朗讀內容」模式取得每句的顯示（display）與朗讀（speak）文字；沒有算式回傳 null，照原本方式切句
   const ext = ttsMathSentences(txt);
 
-  // 切分句子
+  // 切分句子（_ttsSpeakRaw：還沒改念法的；_ttsSentences：套用念法後實際念的）
   if (ext) {
     _ttsSentences = ext.map(s => s.speak);
   } else {
@@ -1626,6 +1646,8 @@ function buildTtsDisplay() {
     }
     _ttsSentences = merged;
   }
+  _ttsSpeakRaw = _ttsSentences;
+  _ttsSentences = _ttsSpeakRaw.map(ttsFix);
 
   // charIndex → sentIdx 對照表
   _ttsCharMap = [];
@@ -1639,10 +1661,12 @@ function buildTtsDisplay() {
     const sp = document.createElement('span');
     sp.className = 'tts-sent';
     sp.dataset.idx = i;
-    sp.textContent = ext ? ext[i].display : _ttsSentences[i];
+    sp.textContent = ext ? ext[i].display : _ttsSpeakRaw[i];   // 顯示原文；改過的念法只在念的時候換
     sp.tabIndex = 0;
     sp.setAttribute('role', 'button');
-    sp.setAttribute('aria-label', `第 ${i+1} 句，點擊從此朗讀`);
+    const fixed = _ttsSentences[i] !== _ttsSpeakRaw[i];
+    if (fixed) sp.classList.add('rf-fixed');
+    sp.setAttribute('aria-label', `第 ${i+1} 句${fixed ? '（有改念法）' : ''}，點擊從此朗讀；F2 改念法`);
 
     const playFrom = (idx) => {
       if (ttsPlaying) { speechSynthesis.cancel(); ttsPlaying = false; }
@@ -1671,6 +1695,9 @@ function buildTtsDisplay() {
         if (prev) { prev.focus(); playFrom(idx-1); }
       } else if (e.key === 'Escape') {
         ttsStop();
+      } else if (e.key === 'F2') {
+        e.preventDefault();
+        rfOpen(_ttsSpeakRaw[idx], `朗讀第 ${idx + 1} 句`);
       }
     });
     el.appendChild(sp);
@@ -1992,9 +2019,9 @@ if (window.vitoolsVoiceSettings) vitoolsVoiceSettings.mount(document.getElementB
         list = _ttsSentences;
         if (_ttsStartIdx > 0 && _ttsStartIdx < list.length) { from = _ttsStartIdx + 1; list = list.slice(_ttsStartIdx); }
       } else if (math) {
-        list = ttsMode === 'raw' ? ttsSplitSentences(txt) : _ttsMathCache.sentences.map(s => s.speak);
+        list = (ttsMode === 'raw' ? ttsSplitSentences(txt) : _ttsMathCache.sentences.map(s => s.speak)).map(ttsFix);
       } else {
-        list = [txt];
+        list = [ttsFix(txt)];
       }
       return { text: list.join(''), from, note: math && ttsMode !== 'raw' ? ttsMathSummary() : '' };
     }
@@ -2077,12 +2104,15 @@ function initSplitExport(api, nativeVoice, getVoices) {
       (merged ? `；${merged} 段併入上一檔` : '') + (skipped ? `；${skipped} 段不匯出` : '');
   }
 
-  // 文字或模式沒變時不重建，保留使用者改過的檔名與選擇
+  // 文字或模式沒變時不重建；重建時照每段的名稱與開頭文字對回原來那一列，保留改過的檔名與匯出方式
+  const rowKey = (label, text) => label + '|' + String(text || '').replace(/\s+/g, '').slice(0, 40);
   async function build(force) {
     const txt = getSpeakText();
     const key = txt + '|' + how.value + '|' + (ttsHasMath(txt) ? ttsMode : 'plain');
     if (!force && key === builtKey) return;
     builtKey = key;
+    const kept = rows.map(r => ({ key: rowKey(r.seg.label, r.text), label: r.seg.label, name: r.name.value, choice: r.choice.value,
+      dflt: r.text ? 'own' : 'skip' })).filter(k => k.name !== k.label || k.choice !== k.dflt);
     list.innerHTML = '';
     rows = [];
     if (!txt.trim()) { summary.textContent = '沒有文字'; return; }
@@ -2109,27 +2139,89 @@ function initSplitExport(api, nativeVoice, getVoices) {
       play.type = 'button';
       play.textContent = '▶ 試聽';
       play.setAttribute('aria-label', `試聽 ${seg.label}`);
-      play.addEventListener('click', () => preview(texts[i]));
+      play.addEventListener('click', () => preview(ttsFix(texts[i]), { text: texts[i], where: `第 ${i + 1} 段（${seg.label}）` }));
+      // 展開：一句一列，每句可以試聽、改念法（整段試聽只念前面一部分，長的題組文章後面要在這裡聽）
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.textContent = '展開';
+      more.setAttribute('aria-expanded', 'false');
+      more.setAttribute('aria-label', `展開 ${seg.label} 的句子`);
       const pv = document.createElement('span');
       pv.className = 'split-preview';
       pv.textContent = texts[i].replace(/\s+/g, ' ').slice(0, 80) || '（沒有要念的文字）';
-      li.append(numEl, name, choice, play, pv);
+      li.append(numEl, name, choice, play, more, pv);
       list.append(li);
-      rows.push({ seg, text: texts[i], li, num: numEl, name, choice });
+      const row = { seg, text: texts[i], li, num: numEl, name, choice, more, sub: null, n: i + 1 };
+      more.addEventListener('click', () => toggleSents(row));
+      rows.push(row);
     });
+    // 保留重建前改過的設定：先比名稱＋開頭文字，對不上再比名稱（只有一段同名時）
+    let lost = 0;
+    const used = new Set();
+    for (const k of kept) {
+      let r = rows.find(x => !used.has(x) && rowKey(x.seg.label, x.text) === k.key);
+      if (!r) { const same = rows.filter(x => !used.has(x) && x.seg.label === k.label); if (same.length === 1) r = same[0]; }
+      if (!r) { lost++; continue; }
+      used.add(r);
+      r.name.value = k.name;
+      r.choice.value = k.choice;
+    }
     renumber();
+    if (lost) summary.textContent += `；有 ${lost} 段改過的檔名或匯出方式對不上新的段落，回到預設`;
+    else if (kept.length) summary.textContent += `；保留了 ${kept.length} 段改過的設定`;
   }
 
-  // 試聽用匯出時的 Windows 語音（前 300 字）
-  async function preview(text) {
+  const sentsOf = t => String(t || '').split(/(?<=[。！？!?\n])/).map(s => s.trim()).filter(Boolean);
+  function toggleSents(row) {
+    if (row.sub) { row.sub.remove(); row.sub = null; row.more.textContent = '展開'; row.more.setAttribute('aria-expanded', 'false'); return; }
+    row.sub = document.createElement('ol');
+    row.sub.className = 'split-sents';
+    row.sub.setAttribute('aria-label', `${row.seg.label} 的句子`);
+    row.li.append(row.sub);
+    row.more.textContent = '收起';
+    row.more.setAttribute('aria-expanded', 'true');
+    fillSents(row);
+  }
+  function fillSents(row) {
+    row.sub.innerHTML = '';
+    sentsOf(row.text).forEach((s, k) => {
+      const li = document.createElement('li');
+      const where = `第 ${row.n} 段（${row.seg.label}）第 ${k + 1} 句`;
+      const fixed = ttsFix(s);
+      const p = document.createElement('button');
+      p.type = 'button';
+      p.textContent = '▶';
+      p.setAttribute('aria-label', `試聽第 ${k + 1} 句`);
+      p.addEventListener('click', () => preview(fixed, { text: s, where }));
+      const tx = document.createElement('span');
+      tx.className = 'split-stext' + (fixed !== s ? ' rf-fixed' : '');
+      tx.textContent = s + (fixed !== s ? '（已改念法）' : '');
+      const fx = document.createElement('button');
+      fx.type = 'button';
+      fx.textContent = '改念法';
+      fx.setAttribute('aria-label', `改第 ${k + 1} 句的念法`);
+      fx.addEventListener('click', () => rfOpen(s, where));
+      li.append(p, tx, fx);
+      row.sub.append(li);
+    });
+  }
+  // 念法改了：展開的句子重畫（念法在試聽、匯出時才套用，清單不用重建）
+  window.__splitRefreshMarks = () => rows.forEach(r => { if (r.sub) fillSents(r); });
+
+  // 試聽用匯出時的 Windows 語音（前 300 字）；now：正在念的是哪一段、哪一句（Ctrl+M 記下待修正用）
+  async function preview(text, now) {
     if (audio) { audio.pause(); audio = null; }
+    window.__splitNow = null;
     if (!text) return;
     try {
       const b64 = await api.previewAudio({ text, voiceId: nativeVoice().id, rate: num('tts-rate'), volume: num('tts-vol') });
-      audio = new Audio('data:audio/wav;base64,' + b64);
-      audio.play();
+      const a = audio = new Audio('data:audio/wav;base64,' + b64);
+      window.__splitNow = now || null;
+      a.onended = a.onpause = () => { if (audio === a) window.__splitNow = null; };
+      a.play().catch(e => { if (audio === a) { window.__splitNow = null; summary.textContent = '試聽失敗：' + e.message; } });
     } catch (e) { summary.textContent = '試聽失敗：' + e.message; }
   }
+  window.__splitPreview = text => preview(text);
 
   async function doExport() {
     await build(false);
@@ -2138,8 +2230,9 @@ function initSplitExport(api, nativeVoice, getVoices) {
     for (const r of rows) {
       const c = r.choice.value;
       if (c === 'skip' || !r.text) continue;
-      if (c === 'merge' && items.length) items[items.length - 1].text += '\n' + r.text;
-      else items.push({ label: r.name.value.trim() || r.seg.label, text: r.text });
+      const text = ttsFix(r.text);
+      if (c === 'merge' && items.length) items[items.length - 1].text += '\n' + text;
+      else items.push({ label: r.name.value.trim() || r.seg.label, text });
     }
     if (!items.length) { summary.textContent = '沒有要匯出的段落'; return; }
     const v = nativeVoice();
@@ -2174,6 +2267,145 @@ function initSplitExport(api, nativeVoice, getVoices) {
   window.__splitRefresh = () => { if (box.open) build(false); };
   window.__splitBuild = build;   // 測試用
 }
+
+// ════════════════════════════════════════════════════════════
+//  改念法（reading-fix.js）：只改要念的文字，原文、點字卷不動
+//    只改這一處、這份文件：開中繼檔時存在中繼檔的 meta.readings（存回中繼檔時寫進去），沒開中繼檔時只在這次有效
+//    我的念法字典、內建念法：reading-fix.js 管（localStorage）
+//    待修正：試聽時按 Ctrl+M 記下正在念的句子，聽完再改
+// ════════════════════════════════════════════════════════════
+var _p2aSessionReadings = { here: [], all: [] };
+var _rfPending = [];   // [{ text, where }]
+function p2aReadings() {
+  if (p2aVtdoc && p2aVtdoc.v) {
+    const m = p2aVtdoc.v.meta || (p2aVtdoc.v.meta = {});
+    if (!m.readings || typeof m.readings !== 'object') m.readings = { here: [], all: [] };
+    if (!Array.isArray(m.readings.here)) m.readings.here = [];
+    if (!Array.isArray(m.readings.all)) m.readings.all = [];
+    return m.readings;
+  }
+  return _p2aSessionReadings;
+}
+function ttsFix(t) { return window.vitoolsReadingFix && t ? vitoolsReadingFix.apply(t, p2aReadings()) : t; }
+
+// 改念法對話框的試聽：桌面版用匯出時的 Windows 語音，瀏覽器用朗讀區選的語音
+function rfPreview(text) {
+  if (window.__splitPreview) return window.__splitPreview(text);
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const name = document.getElementById('tts-voice').value;
+  const v = name ? speechSynthesis.getVoices().find(x => x.name === name) : null;
+  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'zh-TW';
+  u.rate = parseFloat(document.getElementById('tts-rate').value) || 1;
+  speechSynthesis.speak(u);
+}
+function rfOpen(sentence, where) {
+  if (!window.vitoolsReadingFix) return;
+  vitoolsReadingFix.open({ sentence, preview: rfPreview, onApply: r => rfAdd(r, sentence) });
+}
+function rfAdd(r, sentence) {
+  const R = p2aReadings(), RF = vitoolsReadingFix;
+  if (r.scope === 'here') {
+    R.here = R.here.filter(h => !(h.from === r.from && h.pre === r.pre && h.post === r.post));
+    R.here.push({ from: r.from, to: r.to, pre: r.pre, post: r.post });
+  } else if (r.scope === 'all') {
+    R.all = R.all.filter(h => h.from !== r.from);
+    R.all.push({ from: r.from, to: r.to });
+  } else {
+    RF.setDict(RF.dict().filter(h => h.from !== r.from).concat([{ from: r.from, to: r.to }]));
+  }
+  if (sentence) for (let i = _rfPending.length - 1; i >= 0; i--) if (_rfPending[i].text === sentence) _rfPending.splice(i, 1);
+  rfChanged(`「${r.from}」改念「${r.to}」（${RF.SCOPE_TEXT[r.scope]}）` +
+    (r.scope !== 'dict' && p2aVtdoc ? '；記得按「存回中繼檔」' : r.scope !== 'dict' ? '；沒開中繼檔，只在這次有效' : ''));
+}
+function rfChanged(msg) {
+  rfRender();
+  if (ttsViewActive()) ttsRebuild(); else _ttsBuiltKey = null;
+  if (window.__splitRefreshMarks) window.__splitRefreshMarks();
+  if (msg) ttsSetStatus(msg);
+}
+function rfMark(text, where) {
+  if (!text) { ttsSetStatus('現在沒有正在念的句子（先播放或試聽，再按 Ctrl+M）'); return; }
+  if (!_rfPending.some(p => p.text === text)) _rfPending.push({ text, where });
+  rfRender();
+  ttsSetStatus(`已記下待修正：${where}（共 ${_rfPending.length} 句，在「改念法」裡改）`);
+}
+function rfRender() {
+  const box = document.getElementById('rf-panel');
+  const RF = window.vitoolsReadingFix;
+  if (!box || !RF) return;
+  const R = p2aReadings(), dict = RF.dict();
+  const n = R.here.length + R.all.length + dict.length;
+  document.getElementById('rf-count').textContent = (_rfPending.length ? `（待修正 ${_rfPending.length} 句）` : '') + (n ? `（${n} 條念法）` : '');
+  box.innerHTML = '';
+  const h = (t) => { const e = document.createElement('h3'); e.textContent = t; box.append(e); };
+  const ol = (label) => { const e = document.createElement('ol'); e.setAttribute('aria-label', label); box.append(e); return e; };
+  const btn = (t, label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', fn); return b; };
+  const item = (list, text, ...bs) => { const li = document.createElement('li'); li.append(document.createTextNode(text), ...bs); list.append(li); };
+  const short = s => s.replace(/\s+/g, ' ').slice(0, 60) + (s.length > 60 ? '…' : '');
+
+  h(`待修正（${_rfPending.length}）`);
+  const pl = ol('待修正的句子');
+  if (!_rfPending.length) item(pl, '沒有。試聽時按 Ctrl+M 記下念錯的句子。');
+  _rfPending.forEach((p, i) => item(pl, `${p.where}：${short(p.text)}`,
+    btn('改念法', `改念法：${p.where}`, () => rfOpen(p.text, p.where)),
+    btn('移除', `移除待修正：${p.where}`, () => { _rfPending.splice(i, 1); rfRender(); })));
+
+  h(p2aVtdoc ? `這份文件的念法（存在中繼檔裡，${R.here.length + R.all.length} 條）` : `這次的念法（沒開中繼檔，關掉就不見，${R.here.length + R.all.length} 條）`);
+  const dl = ol('這份文件的念法');
+  if (!R.here.length && !R.all.length) item(dl, '沒有。');
+  R.here.forEach((x, i) => item(dl, `「${x.from}」念「${x.to}」（只改這一處：…${x.pre}【${x.from}】${x.post}…）`,
+    btn('刪除', `刪除念法 ${x.from}`, () => { R.here.splice(i, 1); rfChanged('已刪除念法「' + x.from + '」'); })));
+  R.all.forEach((x, i) => item(dl, `「${x.from}」念「${x.to}」（這份文件全部）`,
+    btn('刪除', `刪除念法 ${x.from}`, () => { R.all.splice(i, 1); rfChanged('已刪除念法「' + x.from + '」'); })));
+
+  h(`我的念法字典（所有文件，${dict.length} 條）`);
+  const bar = document.createElement('div');
+  bar.className = 'rf-bar';
+  const file = document.createElement('input');
+  file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
+  file.addEventListener('change', async () => {
+    const f = file.files[0]; if (!f) return;
+    try { const k = RF.importDict(await f.text()); rfChanged(`匯入念法字典：加入或更新 ${k} 條`); }
+    catch (e) { ttsSetStatus('匯入失敗：' + e.message, true); }
+  });
+  bar.append(
+    btn('新增念法', '在我的念法字典新增一條', () => vitoolsReadingFix.open({ scopes: ['dict', 'all'], preview: rfPreview, onApply: r => rfAdd(r) })),
+    btn('匯出字典', '匯出我的念法字典', () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([RF.exportDict()], { type: 'application/json' }));
+      a.download = 'vi-tools-念法字典.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }),
+    btn('匯入字典', '匯入念法字典', () => file.click()), file);
+  box.append(bar);
+  const kl = ol('我的念法字典');
+  if (!dict.length) item(kl, '沒有。');
+  dict.forEach((x, i) => item(kl, `「${x.from}」念「${x.to}」`,
+    btn('刪除', `刪除念法 ${x.from}`, () => { const d = RF.dict(); d.splice(i, 1); RF.setDict(d); rfChanged('已刪除念法「' + x.from + '」'); })));
+
+  h('內建念法');
+  const lb = document.createElement('label');
+  const cb = document.createElement('input');
+  cb.type = 'checkbox'; cb.checked = RF.builtinOn();
+  cb.addEventListener('change', () => { RF.setBuiltinOn(cb.checked); rfChanged(cb.checked ? '已開啟內建念法' : '已關閉內建念法'); });
+  lb.append(cb, document.createTextNode(' 使用內建念法（Hanhan 常念錯的詞）'));
+  box.append(lb);
+  const bl = ol('內建念法');
+  RF.BUILTIN.forEach(x => item(bl, `「${x.from}」念「${x.to}」：${x.note}`));
+}
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey && !e.shiftKey && !e.altKey && e.code === 'KeyM') || !ttsViewActive()) return;
+  e.preventDefault();
+  const now = window.__splitNow;
+  if (now) return rfMark(now.text, now.where);
+  if (ttsPlaying && _ttsLastIdx >= 0) return rfMark(_ttsSpeakRaw[_ttsLastIdx], `朗讀第 ${_ttsLastIdx + 1} 句`);
+  const f = document.activeElement;
+  if (f && f.classList && f.classList.contains('tts-sent')) { const i = +f.dataset.idx; return rfMark(_ttsSpeakRaw[i], `朗讀第 ${i + 1} 句`); }
+  rfMark('', '');
+});
+document.getElementById('tts-readings').addEventListener('toggle', e => { if (e.target.open) rfRender(); });
+rfRender();
 
 // ════════════════════════════════════════════════════════════
 //  Find / Replace
@@ -2679,6 +2911,7 @@ var p2aVtdoc = null;   // 開啟的中繼檔 { v, t（開啟時的純文字與�
 function p2aVtdocBar() {
   var b = document.getElementById('fi-vtdoc');
   if (b) b.hidden = !p2aVtdoc;
+  if (typeof rfRender === 'function') rfRender();   // 念法面板換成這份中繼檔的念法
 }
 // 改過的文字存回中繼檔（只改內容；朗讀的語速、停頓不寫進去）
 function p2aVtdocSave() {
