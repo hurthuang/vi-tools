@@ -348,7 +348,7 @@
       if (/\.html?$/i.test(name)) return openVtdoc(f);
       if (/\.pdf$/i.test(name) || f.type === 'application/pdf') {
         await loadPdfJs();
-        const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+        const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer(), cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/', cMapPacked: true }).promise;
         doc = { kind: 'pdf', name, numPages: pdf.numPages, pdf };
       } else if (/\.docx$/i.test(name)) {
         doc = await openDocx(f, name);
@@ -1847,7 +1847,7 @@
         const bin = atob(el.textContent.replace(/\s/g, '')), data = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
         await loadPdfJs();
-        const pdf = await pdfjsLib.getDocument({ data }).promise;
+        const pdf = await pdfjsLib.getDocument({ data, cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/', cMapPacked: true }).promise;
         const sizes = {};
         return {
           doc: { kind: 'pdf', name, numPages: pdf.numPages, pdf, labels: [] },

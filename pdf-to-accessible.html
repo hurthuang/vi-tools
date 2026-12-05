@@ -1160,7 +1160,7 @@ async function readPdf(file) {
   }
   const ab = await file.arrayBuffer();
   setProgress(20, '解析 PDF 結構…');
-  const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: ab, cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/', cMapPacked: true }).promise;
   pageCount = pdf.numPages;
   document.getElementById('fi-pages').textContent = pageCount + ' 頁';
   document.getElementById('sb-pages').textContent = '頁數：' + pageCount;

@@ -48,7 +48,7 @@
       const ready = window.pdfjsLib ? Promise.resolve() : load(PDFJS + 'pdf.min.js').then(() => {
         pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
       });
-      return ready.then(() => pdfjsLib.getDocument({ data: SRC.data.slice() }).promise).then(d => {
+      return ready.then(() => pdfjsLib.getDocument({ data: SRC.data.slice(), cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/', cMapPacked: true }).promise).then(d => {
         pdf = d;
         sv.pages = SRC.pageMap ? SRC.pageMap.length : d.numPages;
         return true;

@@ -836,7 +836,7 @@
   async function fromPdf(file, progress, ocr) {
     await pdfReady();
     const data = new Uint8Array(await file.arrayBuffer());
-    const pdf = await pdfjsLib.getDocument({ data: data.slice() }).promise;
+    const pdf = await pdfjsLib.getDocument({ data: data.slice(), cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/', cMapPacked: true }).promise;
     const paras = [], scanned = [], ocrd = [];
     let nfig = 0, nfigOcr = 0, nscore = 0;
     for (let n = 1; n <= pdf.numPages; n++) {
@@ -930,7 +930,7 @@
 
     await pdfReady();
     const data = new Uint8Array(await pdfFile.arrayBuffer());
-    const pdf = await pdfjsLib.getDocument({ data: data.slice() }).promise;
+    const pdf = await pdfjsLib.getDocument({ data: data.slice(), cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/', cMapPacked: true }).promise;
     // PDF 每一行的字接成一長串，記住每個字是哪一行、行內第幾個字
     let S = '';
     const at = [];   // S 的每個字 → { li, k }
