@@ -155,7 +155,22 @@
               t += x.s;
             });
             const bx = [Math.min(...l.its.map(x => x.b[0])), Math.min(...l.its.map(x => x.b[1])), Math.max(...l.its.map(x => x.b[2])), Math.max(...l.its.map(x => x.b[3]))];
-            return { text: t.replace(/\s+/g, ' ').trim(), box: bx.map(v => Math.max(0, Math.min(1, v))) };
+            const r = { text: t.replace(/\s+/g, ' ').trim(), box: bx.map(v => Math.max(0, Math.min(1, v))) };
+            // 行裡隔一個字寬以上的地方（並排的對話框、左右兩個標籤）：另外記切開的各段（框成附圖時一段一個標籤）
+            if (!vert) {
+              const hs = l.its.map(x => x.b[3] - x.b[1]).sort((p, q) => p - q), h = hs[hs.length >> 1];
+              const parts = [];
+              l.its.forEach(x => {
+                const p = parts.find(p => { const y = p[p.length - 1]; return x.b[0] - y.b[2] < 0.8 * h &&
+                  Math.min(x.b[3], y.b[3]) - Math.max(x.b[1], y.b[1]) > 0.5 * Math.min(x.b[3] - x.b[1], y.b[3] - y.b[1]); });
+                if (p) p.push(x); else parts.push([x]);
+              });
+              if (parts.length > 1) r.parts = parts.map(p => ({
+                text: p.reduce((s, x) => s + (s && /[A-Za-z0-9]$/.test(s) && /^[A-Za-z0-9]/.test(x.s) ? ' ' : '') + x.s, '').replace(/\s+/g, ' ').trim(),
+                box: [Math.min(...p.map(x => x.b[0])), Math.min(...p.map(x => x.b[1])), Math.max(...p.map(x => x.b[2])), Math.max(...p.map(x => x.b[3]))]
+              })).filter(p => p.text);
+            }
+            return r;
           }).filter(l => l.text);
         });
       }).catch(() => []);

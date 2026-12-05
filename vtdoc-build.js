@@ -225,10 +225,33 @@
       });
       const out = lines.map(l => {
         l.its.sort((x, y) => x.b[0] - y.b[0]);
+        const r = lineText(l.its, l.lo, l.hi);
+        // 行裡隔一個字寬以上的地方（漫畫並排的對話框、圖裡左右兩個標籤）：記下切開的各段，收進附圖時一段一個標籤
+        const parts = splitParts(l.its);
+        if (parts.length > 1) r.parts = parts.map(p => lineText(p, Math.min(...p.map(x => x.b[1])), Math.max(...p.map(x => x.b[3])))).filter(p => p.text);
+        return Object.assign(r, { col: l.col });
+      }).filter(l => l.text);
+      return { lines: order(out), chars, gutter: g };
+    });
+  }
+  // 一行的字塊（左到右排好）→ 切成幾段：左右隔一個字寬以上、或上下沒有真的在同一行（分行時上下錯開的字會連鎖接成一行，
+  //   漫畫右邊「您剛剛拿的」「那筆錢還差」上下兩行被接在一起）。每段左到右排好
+  function splitParts(its) {
+    const hs = its.map(x => x.b[3] - x.b[1]).sort((p, q) => p - q), h = hs[hs.length >> 1];
+    const parts = [];
+    its.forEach(x => {
+      const p = parts.find(p => { const y = p[p.length - 1]; return x.b[0] - y.b[2] < 0.8 * h &&
+        Math.min(x.b[3], y.b[3]) - Math.max(x.b[1], y.b[1]) > 0.5 * Math.min(x.b[3] - x.b[1], y.b[3] - y.b[1]); });
+      if (p) p.push(x); else parts.push([x]);
+    });
+    return parts;
+  }
+  // 一行（左到右排好的字塊）→ { text, box }：上下標寫成算式、英數字之間補空白
+  function lineText(its, lo, hi) {
         let t = '';
         // 英數字之間：PDF 裡真的隔開（超過字高的 1/4）才補空白；「1 1 2學年度」這種一字一塊的接回去
         let prev = null, base = null, last = null;   // base：上下標前面那個正常大小的字；last：剛寫的上下標
-        l.its.forEach(x => {
+        its.forEach(x => {
           const gap = prev ? x.b[0] - prev.b[2] : 0, h = x.b[3] - x.b[1];
           // 用上下標排出來的 a₁、10⁸、(x＋8)²：寫成算式，不然文字層讀成 a1、108
           const kind = scriptKind(base, prev, x);
@@ -264,11 +287,8 @@
           prev = x;
           base = x;
         });
-        const bx = [Math.min(...l.its.map(x => x.b[0])), l.lo, Math.max(...l.its.map(x => x.b[2])), l.hi].map(v => Math.max(0, Math.min(1, v)));
-        return { text: t.replace(/\s+/g, ' ').trim(), box: bx, col: l.col };
-      }).filter(l => l.text);
-      return { lines: order(out), chars, gutter: g };
-    });
+        const bx = [Math.min(...its.map(x => x.b[0])), lo, Math.max(...its.map(x => x.b[2])), hi].map(v => Math.max(0, Math.min(1, v)));
+        return { text: t.replace(/\s+/g, ' ').trim(), box: bx };
   }
   // ---------- 分數（2026-11-12）----------
   //   Word 的分數（EQ \f）在文字層是上下兩塊小字：分子比那一行高（113 青年 1a2：字 14、分子 10 往上 0.59）、分母同一個 x 往下。
@@ -711,9 +731,46 @@
         (l.text.length <= 12 || (l.box[0] >= f.box[0] - 0.01 && l.box[2] <= f.box[2] + 0.01)) &&
         !(f.score && /[\u3400-\u9fff]{3}/.test(l.text)) && !ask && !(wordy && !within(f)));
       if (!f) { rest.push(l); return; }
-      f.labels.push({ text: l.text, cx, cy });
+      (l.parts || [l]).forEach(p => f.labels.push({ text: p.text, cx: (p.box[0] + p.box[2]) / 2, cy: (p.box[1] + p.box[3]) / 2, box: p.box }));
     });
+    figs.forEach(f => { if (!f.score) f.labels = groupLabels(f.labels); });
     return rest;
+  }
+  // 圖裡的字（一行一個）→ 照對話框、文字框併成一句一句（2026-12-05，115 模擬考數學第 22 題的漫畫對話）：
+  //   上一行有五個字以上、含國字，下一行也有國字、左邊對齊（差不到 0.6 個字高）、緊接在下面（空隙不到 0.6 個字高）、字一樣大 → 同一框，接起來。
+  //   表格、地圖的短標籤（「蘋果汁」「臺北市」）不到五個字，不會併。
+  //   順序：上下有重疊的框算同一排，由上往下一排一排，排內由左往右（漫畫並排的對話框照左到右念）
+  function groupLabels(labels) {
+    if (labels.length < 2 || labels.some(l => !l.box)) return labels;
+    const H = l => l.box[3] - l.box[1];
+    const cjk = s => /[㐀-鿿]/.test(s);
+    const plain = s => String(s).replace(/\s+/g, '');
+    const used = new Set(), out = [];
+    labels.slice().sort((a, b) => a.box[1] - b.box[1] || a.box[0] - b.box[0]).forEach(a => {
+      if (used.has(a)) return;
+      used.add(a);
+      const g = { text: a.text, box: a.box.slice() };
+      for (let last = a; ;) {
+        const h = H(last);
+        const nx = cjk(last.text) && plain(last.text).length >= 5 && labels.find(b => !used.has(b) && cjk(b.text) &&
+          Math.abs(b.box[0] - last.box[0]) < 0.6 * h && b.box[1] - last.box[3] > -0.3 * h && b.box[1] - last.box[3] < 0.6 * h &&
+          Math.max(H(b), h) < 1.3 * Math.min(H(b), h) && !/^[(（][A-DＡ-Ｄ][)）]/.test(b.text));
+        if (!nx) break;
+        used.add(nx);
+        g.text += (/[A-Za-z0-9]$/.test(g.text) && /^[A-Za-z0-9]/.test(nx.text) ? ' ' : '') + nx.text;
+        g.box = [Math.min(g.box[0], nx.box[0]), g.box[1], Math.max(g.box[2], nx.box[2]), nx.box[3]];
+        last = nx;
+      }
+      out.push(g);
+    });
+    const rows = [];
+    out.forEach(g => {
+      const r = rows.find(r => g.box[1] < r.hi && g.box[3] > r.lo);
+      if (r) { r.items.push(g); r.lo = Math.min(r.lo, g.box[1]); r.hi = Math.max(r.hi, g.box[3]); }
+      else rows.push({ items: [g], lo: g.box[1], hi: g.box[3] });
+    });
+    return rows.flatMap(r => r.items.sort((a, b) => a.box[0] - b.box[0]))
+      .map(g => ({ text: g.text, cx: (g.box[0] + g.box[2]) / 2, cy: (g.box[1] + g.box[3]) / 2, box: g.box }));
   }
 
   // 閱讀順序：由上往下；兩欄的頁，兩條跨欄的行（標題、跨欄的圖）之間先左欄再右欄
@@ -1125,5 +1182,5 @@
     throw new Error('不支援這種檔案：' + files[0].name + '（可以開中繼檔、PDF、圖檔、Word .docx、.txt）');
   }
 
-  window.vitoolsVtdocBuild = { fromFiles, kind, kindOf, ocrLines, staffBoxes, findStaves };
+  window.vitoolsVtdocBuild = { fromFiles, kind, kindOf, ocrLines, staffBoxes, findStaves, groupLabels };
 })();

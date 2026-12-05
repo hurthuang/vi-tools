@@ -1430,7 +1430,10 @@
     const W = box[2] - box[0], H = box[3] - box[1];
     const within = (x0, y0, x1, y1) => x0 >= box[0] - 0.01 && x1 <= box[2] + 0.01 && y0 >= box[1] - 0.01 && y1 <= box[3] + 0.01;
     const px = b => [Math.round(((b[0] + b[2]) / 2 - box[0]) / W * out.width), Math.round(((b[1] + b[3]) / 2 - box[1]) / H * out.height)];
-    const labels = (await sv.textIn(page, box)).map(l => ({ text: l.text, xy: px(l.box) }));
+    // 並排的對話框先切開，再照對話框併成一句一句（vtdoc-build.js groupLabels）
+    let tl = (await sv.textIn(page, box)).flatMap(l => l.parts || [l]);
+    if (!asScore && window.vitoolsVtdocBuild && vitoolsVtdocBuild.groupLabels) tl = vitoolsVtdocBuild.groupLabels(tl);
+    const labels = tl.map(l => ({ text: l.text, xy: px(l.box) }));
     const absorb = blocks.filter(b => {
       if (!['p', 'opt', 'item', 'skip'].includes(b.type) || b.el.querySelector('.vt-math[data-checked="1"]')) return false;
       const x = boxOf(b);
