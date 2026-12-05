@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { check } from '../lib.mjs';
 
@@ -67,6 +67,29 @@ export default {
     // 再辨識一次：不會再啟動第二個
     await cdp.ev(`${W}.vitoolsHaodian.ensure().then(() => true)`);
     check('再用一次不會多開一個', kitPids().length === pids.length, kitPids().join(','));
+
+    // 辨識套件中途被關掉（例如雲端硬碟斷線、記憶體不夠）：說明原因與記錄檔，下一次自動重新啟動（0.5.3 起）
+    const logFile = await cdp.ev(`${W}.vitoolsDesktop.recognizer.status().then(s => s.log)`);
+    check('status()：有記錄檔位置', /recognizer\.log$/.test(logFile || ''), logFile);
+    try { execSync('taskkill /F ' + kitPids().map(p => '/PID ' + p).join(' ')); } catch {}
+    for (let i = 0; i < 20 && kitPids().length; i++) await sleep(250);
+    const lostR = await cdp.ev(`(async () => {
+      const w = ${W}, c = w.document.createElement('canvas'); c.width = 600; c.height = 120;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 120); x.fillStyle = '#000'; x.font = '48px "Microsoft JhengHei"';
+      x.fillText('下列何者正確', 20, 75);
+      const img = c.toDataURL('image/png');
+      let err = null;
+      try { await w.vitoolsHaodian.recognize({ kind: 'image', image: img }, null, { mode: 'text', type: 'p' }); } catch (e) { err = e; }
+      const after = { lazy: !!w.vitoolsHaodian.found.lazy };
+      const again = await w.vitoolsHaodian.recognize({ kind: 'image', image: img }, null, { mode: 'text', type: 'p' }).then(r => (r.lines || []).map(l => l.text || l).join(''), e => 'ERR ' + e.message);
+      return { msg: err && err.message, lost: !!(err && err.recognizerLost), exitCode: err && err.status && err.status.exitCode, after, again };
+    })()`);
+    console.log('  訊息：' + (lostR && lostR.msg));
+    check('被關掉後：錯誤說明「中途結束」、結束代碼、記錄檔', lostR && lostR.lost && /中途結束/.test(lostR.msg) && /記錄檔/.test(lostR.msg) && lostR.exitCode === 1, JSON.stringify(lostR));
+    check('被關掉後：改回用到才啟動，再辨識一次自動重新啟動', lostR && lostR.after.lazy && /下列何者正確/.test(lostR.again), JSON.stringify(lostR));
+    const log = existsSync(logFile || '') ? readFileSync(logFile, 'utf8') : '';
+    console.log(log.split(/\r?\n/).map(l => '  │ ' + l).join('\n'));
+    check('記錄檔：有辨識套件印的「已啟動」', /已啟動/.test(log), log.slice(0, 300));
   },
 };
 

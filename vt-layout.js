@@ -1241,6 +1241,7 @@
       vitoolsHaodian.installPanel(inst, status, () => { inst.textContent = ''; delete inst.dataset.asked; showHd(); });
     } else inst.hidden = !inst.childElementCount;
     if (f) $('ly-hd-name').textContent = f.lazy ? '已找到辨識套件 ' + (f.version || '') + '（桌面版，用到時在背景開啟）'
+      + (f.cloud ? '。注意：辨識套件放在雲端硬碟或可移除的磁碟上，磁碟暫時斷線時辨識會中斷，建議搬到這台電腦的磁碟' : '')
       : '已連上辨識套件 ' + (f.version || '') + '（' + f.base.replace(/^http:\/\//, '').replace(/\/$/, '') + '）';
     // GitHub 上有新版：提示（0.4.3 起可以直接按「更新辨識套件」）；同一個版本只查一次
     if (f && f.version !== hdUpdFor && vitoolsHaodian.updateNotice) {

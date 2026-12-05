@@ -61,7 +61,7 @@
     if (d) {
       const st = await d.recognizer.status().catch(() => null);
       // 還沒啟動，不知道是不是完整版：樂譜先當成有，辨識時辨識套件會回「試卷版沒有樂譜辨識」
-      if (st && st.found) found = { lazy: true, base: '', version: st.version, modes: ['auto', 'math', 'text'], doc: true, desktop: true, path: st.path, omr: st.edition !== 'exam', edition: st.edition || '' };
+      if (st && st.found) found = { lazy: true, base: '', version: st.version, modes: ['auto', 'math', 'text'], doc: true, desktop: true, path: st.path, omr: st.edition !== 'exam', edition: st.edition || '', cloud: !!st.cloud };
     }
     return found;
   }
@@ -107,10 +107,40 @@
     });
   }
 
+  // 連不上辨識套件（fetch 丟 TypeError：「Failed to fetch」）：確認它真的不在了，換成看得懂的說明。
+  //   桌面版（0.5.3 起）回報結束代碼、可能的原因（例如放在雲端硬碟、磁碟暫時斷線）和記錄檔位置；
+  //   桌面版開的會改回「用到才啟動」，下一次辨識自動重新啟動。opt.done：整份辨識已經做完幾頁
+  async function lost(err, opt) {
+    if (!(err instanceof TypeError) || !found || found.lazy) throw err;
+    for (let i = 0; i < 3; i++) {   // 可能只是一下子沒回應，等一下再試
+      await new Promise(r => setTimeout(r, 1000));
+      if (await ping(new URL(found.base).port)) throw err;
+    }
+    const o = opt || {};
+    const d = await desktop();
+    const st = d ? await d.recognizer.status().catch(() => null) : null;
+    let msg = '辨識套件中途結束了' + (o.done ? '（做完 ' + o.done + ' 頁，第 ' + (o.done + 1) + ' 頁沒做完）' : '') + '。';
+    if (st) {
+      if (st.exitHint) msg += st.exitHint;
+      else if (st.cloud) msg += '辨識套件放在雲端硬碟或可移除的磁碟上（' + st.path + '），磁碟暫時斷線時辨識套件會被關掉，建議搬到這台電腦的磁碟（例如 C:\\ViTools）。';
+      if (st.exitCode != null && !st.exitHint) msg += '（結束代碼 ' + st.exitCode + '）';
+      if (st.log) msg += '詳細的訊息在記錄檔：' + st.log + '。';
+      msg += '再辨識一次會自動重新啟動辨識套件';
+      msg += o.done ? '，要從頭再做一次。' : '。';
+      if (st.found) found = { lazy: true, base: '', version: st.version, modes: ['auto', 'math', 'text'], doc: true, desktop: true, path: st.path, omr: st.edition !== 'exam', edition: st.edition || '', cloud: !!st.cloud };
+    } else {
+      msg += '可能被關掉或當掉了：請看辨識套件的黑色視窗有沒有錯誤訊息，再重新打開辨識套件。';
+    }
+    const e = new Error(msg);
+    e.recognizerLost = true;
+    if (st) e.status = st;
+    throw e;
+  }
+
   async function post(body) {
     await ensure();
     return fetch(found.base + 'api/ocr', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }));
+      .then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }), e => lost(e));
   }
 
   function recognize(src, box, opt) {
@@ -134,13 +164,13 @@
   // 整份原卷（PDF、圖檔）→ 中繼檔的 HTML（辨識套件 0.3 起的 /api/doc，試卷模式；found.doc 為 true 才有）
   //   await vitoolsHaodian.doc(file, { pages:'1-3', onProgress(st), signal })
   //   st：{ state, done, total, eta, elapsed, log[] }；signal 取消 → 辨識套件做完這一頁就停，回傳做完的頁
-  async function api(path, opt) {
+  async function api(path, opt, lostOpt) {
     await ensure();
     return fetch(found.base + path, opt).then(r => {
       const ct = r.headers.get('Content-Type') || '';
       const body = ct.includes('json') ? r.json() : r.text();
       return body.then(b => { if (!r.ok) throw new Error((b && b.error) || ('HTTP ' + r.status)); return b; });
-    });
+    }, e => lost(e, lostOpt));
   }
   async function doc(file, opt) {
     if (!found) throw new Error('沒有連上辨識套件');
@@ -153,8 +183,10 @@
     let stopped = false;
     const stop = () => { if (!stopped) { stopped = true; api('api/doc/' + id + '/cancel', { method: 'POST' }).catch(() => {}); } };
     if (o.signal) { if (o.signal.aborted) stop(); else o.signal.addEventListener('abort', stop); }
+    let done = 0;
     for (;;) {
-      const st = await api('api/doc/' + id, { cache: 'no-store' });
+      const st = await api('api/doc/' + id, { cache: 'no-store' }, { done });
+      done = st.done || 0;
       if (o.onProgress) o.onProgress(st);
       if (st.state === 'error') throw new Error((st.log || []).slice(-1)[0] || '辨識失敗');
       if (st.state === 'stopped' && !st.done) throw new Error('已停止，沒有做完的頁');

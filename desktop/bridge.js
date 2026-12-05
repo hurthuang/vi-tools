@@ -56,7 +56,8 @@
       case 'exportDone': w.resolve({ saved: true, path: m.path }); break;
       case 'batchDone': w.resolve({ saved: true, path: m.path, count: m.count }); break;
       case 'exportCancelled': w.resolve({ saved: false }); break;
-      case 'recognizer': w.resolve({ found: m.found, path: m.path || '', version: m.version || '', running: !!m.running, cancelled: !!m.cancelled, edition: m.edition || '', installing: !!m.installing }); break;
+      case 'recognizer': w.resolve({ found: m.found, path: m.path || '', version: m.version || '', running: !!m.running, cancelled: !!m.cancelled, edition: m.edition || '', installing: !!m.installing,
+        cloud: !!m.cloud, exitCode: m.exitCode == null ? null : m.exitCode, exitHint: m.exitHint || '', log: m.log || '', logTail: m.logTail || '' }); break;
       case 'recognizerStarted': w.resolve({ base: m.base }); break;
       case 'error': w.reject(new Error(m.message)); break;
       default: return;

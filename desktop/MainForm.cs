@@ -479,6 +479,10 @@ public class MainForm : Form
         {
             type = "recognizer", found = dir != null, path = dir ?? "", version = dir != null ? Recognizer.Version(dir) : "", running = Recognizer.Running,
             edition = dir == null ? "" : RecognizerInstall.IsFull(dir) ? "full" : "exam", installing = RecognizerInstall.Busy,
+            // 0.5.3 起：放在雲端硬碟上、這個 app 開的辨識套件結束了沒（結束代碼、可能原因）、記錄檔
+            cloud = dir != null && Recognizer.OnCloudDrive(dir),
+            exitCode = Recognizer.ExitCode, exitHint = Recognizer.ExitCode is int c ? Recognizer.ExitHint(c) : "",
+            log = Recognizer.LogFile, logTail = Recognizer.ExitCode is int c2 && c2 != 0 ? Recognizer.LogTail() : "",
         };
     }
 
