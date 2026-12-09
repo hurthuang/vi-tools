@@ -927,7 +927,15 @@ var LATEX_SIMPLE=[
 
 // Extract content of balanced braces starting at position pos in s
 function extractBraces(s, pos){
-  if(s[pos]!=='{')return {content:s[pos]||'',end:pos+1};
+  // TeX 參數前的空白不算（\frac{a} 2、\frac {a}{b}）；沒有大括號時取一個字或一個指令（\frac12、x^\pi）
+  while(pos<s.length&&/\s/.test(s[pos]))pos++;
+  if(s[pos]!=='{'){
+    if(s[pos]==='\\'&&/[a-zA-Z]/.test(s[pos+1]||'')){
+      var e=pos+1;while(e<s.length&&/[a-zA-Z]/.test(s[e]))e++;
+      return {content:s.slice(pos,e),end:e};
+    }
+    return {content:s[pos]||'',end:pos+1};
+  }
   var depth=0,i=pos;
   while(i<s.length){
     if(s[i]==='{')depth++;
