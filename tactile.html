@@ -108,6 +108,14 @@
   #xformOps .menu { grid-template-columns: auto; }
   .dd .menu button { white-space: nowrap; text-align: left; }
   kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 12px; background: var(--kbd); }
+  /* 時鐘對話框 */
+  #clockDlg { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); width: min(460px, 94vw); padding: 14px 16px; }
+  #clockDlg::backdrop { background: rgba(0,0,0,.45); }
+  #clockDlg h3 { margin: 0 0 10px; font-size: 16px; }
+  #clockDlg textarea { width: 100%; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--input); color: var(--text); }
+  #clockDlg fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; padding: 4px 10px 6px; }
+  #clockDlg fieldset label, #clockDlg .chk { display: block; margin: 3px 0; }
+  #clockBox { margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -238,7 +246,7 @@
 
   <!-- 右：頁面與設定 -->
   <aside>
-    <div class="bar" style="margin-bottom:6px"><h2 style="margin:0">③ 頁面</h2><span style="flex:1"></span><button id="btnBlank" title="在目前這頁後面加一張空白頁">＋ 空白頁</button></div>
+    <div class="bar" style="margin-bottom:6px"><h2 style="margin:0">③ 頁面</h2><span style="flex:1"></span><button id="btnBlank" title="在目前這頁後面加一張空白頁">＋ 空白頁</button><button id="btnClock" title="輸入時間產生時鐘的觸圖（一個時間一頁）">🕒 時鐘</button></div>
     <div id="pageList"><div class="muted">還沒有頁面</div></div>
 
     <div id="pageProps" hidden>
@@ -250,6 +258,12 @@
         <label class="muted"><input id="optSupp" type="checkbox"> 多音字補充規則（同「文字轉點字」）</label>
         <span style="flex:1"></span>
         <button id="dotPadBtn" class="dot-pad" data-for="title" type="button" title="輸入到標題點字欄；點字欄裡按 Ctrl+B 切換六點鍵盤">⠿ 六點輸入</button>
+      </div>
+
+      <div id="clockBox" hidden>
+        <h3>時鐘</h3>
+        <div id="clockInfo"></div>
+        <div class="bar"><button id="btnRetime" title="重畫這個時鐘的指針（可以復原）">改時間</button><button id="btnClockAns" title="所有頁面的時鐘答案存成文字檔">匯出答案清單</button></div>
       </div>
 
       <h3>標籤</h3>
@@ -287,6 +301,34 @@
   </aside>
 </main>
 
+<dialog id="clockDlg" aria-labelledby="ckTitle">
+  <form id="ckForm" method="dialog">
+    <h3 id="ckTitle">🕒 時鐘</h3>
+    <label for="ckTimes">時間</label>
+    <textarea id="ckTimes" rows="2" aria-describedby="ckTimesHint"></textarea>
+    <p id="ckTimesHint" class="muted" style="margin:2px 0 8px">例：3:00、2點半、10:25，用逗號、頓號或換行隔開，一個時間一頁。打「空白」產生沒有指針的鐘面。</p>
+    <div id="ckNewOpts">
+      <fieldset><legend>放在</legend>
+        <label><input type="radio" name="ckWhere" value="new" checked> 新的頁面（每個時間一頁，插在目前這頁後面）</label>
+        <label><input type="radio" name="ckWhere" value="here"> 目前這一頁（只能一個時間）</label>
+      </fieldset>
+      <div class="field"><label for="ckStart">題號從</label><input id="ckStart" type="number" min="1" step="1" value="1" style="width:80px"></div>
+      <label class="chk"><input type="checkbox" id="ckAns"> 標題寫上答案（練習用，例：第1題 3點整）</label>
+      <div class="field"><label for="ckTicks">刻度</label><select id="ckTicks"><option value="60">60 格（每分鐘都有）</option><option value="12">12 格（只有 5 分鐘的刻度）</option></select></div>
+      <div class="field"><label for="ckNums">數字</label><select id="ckNums"><option value="all">1～12 都放</option><option value="quarter">只放 12、3、6、9</option></select></div>
+      <label class="chk"><input type="checkbox" id="ckSign" checked> 數字前面加數字記號 ⠼</label>
+      <div class="field"><label for="ckSize">大小</label><select id="ckSize"><option value="1">大</option><option value="0.75">中</option><option value="0.5">小</option></select></div>
+    </div>
+    <p id="ckMsg" class="warn" role="alert" style="min-height:1.2em;margin:6px 0"></p>
+    <div class="bar">
+      <button type="button" id="ckAnsBtn" title="所有頁面的時鐘答案存成文字檔">匯出答案清單</button>
+      <span style="flex:1"></span>
+      <button type="button" id="ckCancel">取消</button>
+      <button type="submit" id="ckOk" class="primary">產生</button>
+    </div>
+  </form>
+</dialog>
+
 <div id="helpBox" hidden role="dialog" aria-modal="true" aria-label="觸圖製作說明">
   <div class="helpCard">
     <div class="helpBar"><b>觸圖製作說明</b><span style="flex:1"></span><a href="tactile-help.html" target="_blank" rel="noopener" id="helpNewTab" class="muted">在新分頁開啟</a><button id="helpClose" title="關閉（Esc）">✕</button></div>
@@ -296,6 +338,7 @@
 
 <script src="shared.js"></script>
 <script src="prn-core.js"></script>
+<script src="clock-gen.js"></script>
 <script>
 (function () {
   'use strict';
@@ -334,7 +377,7 @@
   document.addEventListener('dragover', e => e.preventDefault());
   document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
   document.addEventListener('paste', e => {
-    if (e.target.matches('input')) return;
+    if (e.target.matches('input, textarea')) return;
     if (tool === 'select' && clip) return;   // 選取工具的 Ctrl+V 是貼上剛才複製的圖形
     const f = [...e.clipboardData.files].find(f => f.type.startsWith('image/'));
     if (f) openFile(f);
@@ -1781,9 +1824,10 @@
         title: pg.title, titleBrl: pg.titleBrl,
         dots: await packBytes(pg.dots), fillMask: pg.fillMask ? await packBytes(pg.fillMask) : null,
         objs: objsOf(pg).map(cloneObj),
-        labels: pg.labels.map(({ text, brl, manual, x, y, cx, cy }) => ({ text, brl, manual: !!manual, x, y, cx, cy })),
+        labels: pg.labels.map(({ text, brl, manual, x, y, cx, cy, tag }) => tag ? { text, brl, manual: !!manual, x, y, cx, cy, tag } : { text, brl, manual: !!manual, x, y, cx, cy }),
         fills: pg.fills || [],
       };
+      if (pg.clocks && pg.clocks.length) p.clocks = pg.clocks.map(c => ({ ...c }));
       const src = noPdfSrc && pg.src && pg.src.doc.kind === 'pdf' ? null : await packSrc(pg);
       if (src) p.src = src;
       data.pages.push(p);
@@ -1936,6 +1980,7 @@
         dots: p.dots ? fit(await unpackBytes(p.dots, w * h)) : null, fillMask: p.fillMask ? fit(await unpackBytes(p.fillMask, w * h)) : new Uint8Array(W * H),
         objs: (p.objs || []).map(cloneObj), labels: (p.labels || []).map(l => ({ ...l, brl: l.brl != null ? l.brl : labelBraille(l.text || '') })), fills: p.fills || [],
         src: null, opts: { ...defaultOpts(), ...((p.src && p.src.opts) || {}) }, undo: [],
+        clocks: (p.clocks || []).map(c => ({ ...c })),
       };
       if (data.srcDoc && p.src && p.src.at) {
         // 中繼檔的附圖：來源是原卷上框好的位置；標籤先用中繼檔的（重框之後才改讀框裡的字）
@@ -2058,6 +2103,7 @@
     if (!pg) return;
     $('#titleText').value = pg.title;
     titleBrlEl.value = pg.titleBrl;
+    renderClockBox(pg);
     showTitleWarn(pg);
     $('#genBox').hidden = !pg.src;
     $('#optMode').value = pg.opts.mode || 'auto';
@@ -2175,7 +2221,7 @@
 
   // ── 復原 ───────────────────────────────────────────
   const snapshot = (pg, dots = pg.dots && pg.dots.slice(), fillMask = pg.fillMask && pg.fillMask.slice()) =>
-    ({ dots, labels: pg.labels.map(l => ({ ...l, _row: undefined })), objs: objsOf(pg).map(cloneObj), src: pg.src, fig: pg.fig, fills: (pg.fills || []).map(f => ({ ...f })), fillMask });
+    ({ dots, labels: pg.labels.map(l => ({ ...l, _row: undefined })), objs: objsOf(pg).map(cloneObj), src: pg.src, fig: pg.fig, fills: (pg.fills || []).map(f => ({ ...f })), fillMask, clocks: (pg.clocks || []).map(c => ({ ...c })) });
   function pushUndo(pg, snap = snapshot(pg)) {
     pg.undo.push(snap);
     if (pg.undo.length > 60) pg.undo.shift();
@@ -2184,7 +2230,8 @@
   function undo() {
     const pg = pages[cur]; if (!pg || !pg.undo.length) return;
     const s = pg.undo.pop();
-    pg.dots = s.dots; pg.labels = s.labels; pg.objs = s.objs || []; pg.src = s.src; pg.fig = s.fig; pg.fills = s.fills; pg.fillMask = s.fillMask; selLabel = null;
+    pg.dots = s.dots; pg.labels = s.labels; pg.objs = s.objs || []; pg.src = s.src; pg.fig = s.fig; pg.fills = s.fills; pg.fillMask = s.fillMask; pg.clocks = s.clocks || []; selLabel = null;
+    if (s.title !== undefined) { pg.title = s.title; pg.titleBrl = s.titleBrl; }   // 時鐘改時間時標題跟著改過
     float = null; selBox = null; selItems = [];
     refreshAll();
   }
@@ -2293,7 +2340,7 @@
   //   line / arrow：起點、終點（箭頭尖端）；rect / ellipse：外框的兩個對角；pen：手畫的每一點
   //   搬移、翻轉、旋轉、縮放都只改控制點，重新轉成點，不會失真；粗細照原本
   const objsOf = pg => pg.objs || (pg.objs = []);
-  const cloneObj = o => { const n = { type: o.type, pts: o.pts.map(p => [p[0], p[1]]), thick: o.thick, dash: !!o.dash }; if (o.fill) n.fill = o.fill; return n; };
+  const cloneObj = o => { const n = { type: o.type, pts: o.pts.map(p => [p[0], p[1]]), thick: o.thick, dash: !!o.dash }; if (o.fill) n.fill = o.fill; if (o.tag) n.tag = o.tag; return n; };
   const FILLABLE = ['rect', 'ellipse'];
   const isLabelItem = it => 'brl' in it;
 
@@ -2987,6 +3034,7 @@
 
   // ── 鍵盤 ───────────────────────────────────────────
   document.addEventListener('keydown', e => {
+    if (document.querySelector('dialog[open]')) return;   // 時鐘對話框開著：方向鍵、Delete、Ctrl+Z 都留給對話框
     const inInput = e.target.matches('input[type=text], input[type=number]');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inInput) { e.preventDefault(); undo(); return; }
     if (inInput) return;
@@ -3074,6 +3122,168 @@
       console.warn('點字表載入失敗：', e);
     }
   })();
+
+  // ── 時鐘：輸入時間產生鐘面（clock-gen.js；docs/notes/tactile-clock.md） ──
+  //   pg.clocks = [{ id, time: {h,m}|null, ticks, nums, sign, ans }]；鐘面的物件、數字標籤帶 tag「clk:<id>:…」
+  //   外圈刪掉了就不算（liveClocks）；改時間照外圈的位置、大小重畫指針，所以搬過、縮放過也可以改
+  const clockDlg = $('#clockDlg');
+  const CLOCK_KEY = 'tactile-clock-opts';
+  const clocksOf = pg => pg.clocks || (pg.clocks = []);
+  const liveClocks = pg => clocksOf(pg).filter(c => objsOf(pg).some(o => o.tag === `clk:${c.id}:face`));
+  let clockSeq = 0, clockMode = 'new', clockOpener = null;
+  const newClockId = () => Date.now().toString(36) + (clockSeq++).toString(36);
+  const clockBrl = { toBraille: t => labelBraille(t), brlWidth, height: BRL_HEIGHT };
+  const clockCm = scale => (ClockGen.fitRadius(AREA, scale) * 2 * 25.4 / PrnCore.DPI / 10).toFixed(0);
+
+  function loadClockOpts() {
+    let o = {};
+    try { o = JSON.parse(localStorage.getItem(CLOCK_KEY) || '{}'); } catch (e) {}
+    if (o.ticks) $('#ckTicks').value = String(o.ticks);
+    if (o.nums) $('#ckNums').value = o.nums;
+    if (typeof o.sign === 'boolean') $('#ckSign').checked = o.sign;
+    if (typeof o.ans === 'boolean') $('#ckAns').checked = o.ans;
+    if (o.size) $('#ckSize').value = String(o.size);
+  }
+  function clockOpts() {
+    const o = { ticks: +$('#ckTicks').value, nums: $('#ckNums').value, sign: $('#ckSign').checked, ans: $('#ckAns').checked, size: +$('#ckSize').value };
+    try { localStorage.setItem(CLOCK_KEY, JSON.stringify(o)); } catch (e) {}
+    return o;
+  }
+  // 下一個題號：已有的「第N題」最大的加 1
+  function nextQuestionNo() {
+    let n = 0;
+    for (const pg of pages) { const m = /^第\s*(\d+)\s*題/.exec(pg.title || ''); if (m) n = Math.max(n, +m[1]); }
+    return n + 1;
+  }
+  const clockTitle = (no, t, ans) => t ? `第${no}題` + (ans ? ' ' + ClockGen.timeText(t) : '') : '鐘面';
+  function clockShapes(t, o, id) {
+    const R = ClockGen.fitRadius(AREA, o.size), cx = Math.round(AREA.x + AREA.w / 2), cy = Math.round(AREA.y + AREA.h / 2);
+    return ClockGen.build({ id, cx, cy, R, time: t, ticks: o.ticks, nums: o.nums, sign: o.sign }, clockBrl);
+  }
+  function setPageTitle(pg, title) { pg.title = title; pg.titleBrl = titleBraille(title).braille; }
+
+  function openClockDlg(mode) {
+    clockMode = mode; clockOpener = document.activeElement;
+    const pg = pages[cur], target = mode === 'retime' ? retimeTarget(pg) : null;
+    if (mode === 'retime' && !target) return;
+    $('#ckTitle').textContent = mode === 'retime' ? '🕒 改時間' : '🕒 時鐘';
+    $('#ckNewOpts').hidden = mode === 'retime';
+    $('#ckAnsBtn').hidden = mode === 'retime';
+    $('#ckOk').textContent = mode === 'retime' ? '改時間' : '產生';
+    $('#ckTimesHint').textContent = mode === 'retime'
+      ? '例：3:00、2點半、10:25；打「空白」拿掉指針。'
+      : '例：3:00、2點半、10:25，用逗號、頓號或換行隔開，一個時間一頁。打「空白」產生沒有指針的鐘面。';
+    $('#ckTimes').rows = mode === 'retime' ? 1 : 2;
+    $('#ckMsg').textContent = '';
+    if (mode === 'retime') $('#ckTimes').value = target.time ? ClockGen.timeText(target.time) : '空白';
+    else {
+      loadClockOpts();
+      $('#ckStart').value = nextQuestionNo();
+      const opt = $('#ckSize').options;
+      opt[0].textContent = `大（直徑約 ${clockCm(1)} 公分）`;
+      opt[1].textContent = `中（直徑約 ${clockCm(0.75)} 公分）`;
+      opt[2].textContent = `小（直徑約 ${clockCm(0.5)} 公分）`;
+      $('#ckForm').ckWhere.value = 'new';
+    }
+    clockDlg.showModal();
+    $('#ckTimes').focus(); $('#ckTimes').select();
+  }
+  function closeClockDlg() {
+    clockDlg.close();
+    if (clockOpener && document.contains(clockOpener)) clockOpener.focus();
+  }
+
+  // 改哪一個時鐘：選取的圖形屬於某個時鐘就用它，否則用這頁第一個
+  function retimeTarget(pg) {
+    const list = pg ? liveClocks(pg) : [];
+    if (!list.length) { $('#edStatus').textContent = '這頁沒有時鐘'; return null; }
+    const ids = new Set(selItems.map(it => ClockGen.clockOf(it)).filter(Boolean));
+    return list.find(c => ids.has(c.id)) || list[0];
+  }
+
+  function generateClocks() {
+    const { list, bad } = ClockGen.parseTimes($('#ckTimes').value);
+    const msg = $('#ckMsg');
+    if (bad.length) { msg.textContent = `看不懂這些時間：${bad.join('、')}（寫法例：3:00、2點半、10:25）`; return false; }
+    if (!list.length) { msg.textContent = '請輸入時間'; return false; }
+    if (clockMode === 'retime') {
+      if (list.length > 1) { msg.textContent = '改時間一次只能一個時間'; return false; }
+      const pg = pages[cur], c = retimeTarget(pg);
+      if (!c) return true;
+      const t = list[0], before = snapshot(pg), objs = ClockGen.retime(objsOf(pg), c.id, t);
+      if (!objs) { msg.textContent = '找不到這個時鐘的外圈'; return false; }
+      before.title = pg.title; before.titleBrl = pg.titleBrl;   // 標題可能跟著改，復原時一起回去
+      pushUndo(pg, before);
+      const oldText = ClockGen.timeText(c.time), newText = ClockGen.timeText(t);
+      pg.objs = objs;
+      // 標題寫著答案（或是「鐘面」）就跟著改
+      if (c.ans && c.time && t && pg.title.includes(oldText)) setPageTitle(pg, pg.title.replace(oldText, newText));
+      c.time = t;
+      selItems = []; float = null; selBox = null;
+      refreshAll();
+      $('#edStatus').textContent = `時鐘改成 ${newText}（Ctrl+Z 復原）`;
+      return true;
+    }
+    const o = clockOpts(), where = $('#ckForm').ckWhere.value;
+    let no = Math.max(1, Math.floor(+$('#ckStart').value) || 1);
+    if (where === 'here') {
+      if (list.length > 1) { msg.textContent = '放進目前這一頁一次只能一個時間；要一次做很多張請選「新的頁面」'; return false; }
+      let pg = pages[cur];
+      if (!pg) pg = addBlankPage();
+      const t = list[0], id = newClockId(), { objs, labels } = clockShapes(t, o, id);
+      pushUndo(pg);
+      objsOf(pg).push(...objs); pg.labels.push(...labels);
+      clocksOf(pg).push({ id, time: t, ticks: o.ticks, nums: o.nums, sign: o.sign, ans: o.ans });
+      if (!pg.title) setPageTitle(pg, clockTitle(no, t, o.ans));
+      refreshAll();
+      $('#edStatus').textContent = `已放上 ${ClockGen.timeText(t)} 的時鐘（Ctrl+Z 復原）；要搬動請用「選取」工具拉框`;
+      return true;
+    }
+    const replaceFirst = onlyEmptyPage();
+    if (replaceFirst) pages.length = 0;
+    let at = replaceFirst ? 0 : cur + 1;
+    const first = at;
+    for (const t of list) {
+      const id = newClockId(), { objs, labels } = clockShapes(t, o, id);
+      const title = clockTitle(no, t, o.ans);
+      if (t) no++;
+      pages.splice(at++, 0, {
+        title, titleBrl: titleBraille(title).braille, dots: new Uint8Array(W * H), fillMask: new Uint8Array(W * H),
+        objs, labels, fills: [], src: null, opts: defaultOpts(), undo: [],
+        clocks: [{ id, time: t, ticks: o.ticks, nums: o.nums, sign: o.sign, ans: o.ans }],
+      });
+    }
+    markDirty();
+    selectPage(first);
+    $('#edStatus').textContent = `已產生 ${list.length} 頁時鐘（第 ${first + 1}～${at} 頁）`;
+    return true;
+  }
+
+  function renderClockBox(pg) {
+    const list = pg ? liveClocks(pg) : [];
+    $('#clockBox').hidden = !list.length;
+    if (list.length) $('#clockInfo').textContent = '這頁的時鐘：' + list.map(c => ClockGen.timeText(c.time)).join('、');
+  }
+
+  // 答案清單：每頁的時鐘（空白鐘面不列）
+  function exportClockAnswers() {
+    const rows = [];
+    pages.forEach((pg, i) => { for (const c of liveClocks(pg)) if (c.time) rows.push(`第 ${i + 1} 頁　${pg.title || '（無標題）'}：${ClockGen.timeText(c.time)}`); });
+    if (!rows.length) { const m = clockDlg.open ? $('#ckMsg') : $('#edStatus'); m.textContent = '還沒有畫了指針的時鐘'; return; }
+    download(new Blob(['﻿' + rows.join('\r\n') + '\r\n'], { type: 'text/plain;charset=utf-8' }), baseName() + '-答案.txt');
+    const m = clockDlg.open ? $('#ckMsg') : $('#edStatus');
+    m.textContent = `已存 ${baseName()}-答案.txt（${rows.length} 題）`;
+  }
+
+  $('#btnClock').onclick = () => openClockDlg('new');
+  $('#btnRetime').onclick = () => openClockDlg('retime');
+  $('#btnClockAns').onclick = exportClockAnswers;
+  $('#ckAnsBtn').onclick = exportClockAnswers;
+  $('#ckCancel').onclick = closeClockDlg;
+  $('#ckForm').addEventListener('submit', e => { e.preventDefault(); if (generateClocks()) closeClockDlg(); });
+  // 時間欄按 Enter 直接產生（Shift+Enter 換行）
+  $('#ckTimes').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#ckForm').requestSubmit(); } });
+  clockDlg.addEventListener('cancel', e => { e.preventDefault(); closeClockDlg(); });
 
   // ── 說明：在頁面上蓋一層顯示 tactile-help.html（不離開這頁，桌面版也不會丟掉正在做的圖） ──
   const helpBox = $('#helpBox'), helpFrame = $('#helpFrame');
