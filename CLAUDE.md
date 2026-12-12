@@ -1131,6 +1131,10 @@ wordsign、B&B 等）做往返測試，除了上述兩個發現以外全部正�
 - [珠算練習](docs/notes/abacus.md)、[珠算 NVDA 實測清單](docs/notes/abacus-test.md)
 - [觸摸圖：畫的圖形是物件、編輯檔 .tactile](docs/notes/tactile-objects.md)：`pg.objs`、點選與對齊、浮動選取帶物件、編輯檔格式
 - [觸圖製作的時鐘](docs/notes/tactile-clock.md)：clock-gen.js（時間 → 鐘面物件、改時間）、「🕒 時鐘」對話框、`pg.clocks` 與物件 tag、答案清單；檢查 tools/check-clock.mjs
+- [觸圖製作的數線](docs/notes/tactile-numline.md)：numline-gen.js（範圍、點、不等式範圍、跳躍 → 物件；Nemeth 數字點字）、「📏 數線」對話框、`pg.numlines` 與物件 tag、改內容；檢查 tools/check-numline.mjs
+- [觸圖製作的坐標平面](docs/notes/tactile-coord.md)：coord-gen.js（x、y 範圍、點、連線、直線 → 物件；數字點字用 numline-gen.js）、「📐 坐標」對話框、`pg.coords` 與物件 tag、改內容；檢查 tools/check-coord.mjs
+- [觸圖製作的統計圖](docs/notes/tactile-bar.md)：barchart-gen.js（長條圖直的／橫的、折線圖、直方圖＋次數分配折線；灰色格線、省略記號）、「📊 統計圖」對話框、`pg.bars` 與物件 tag、改內容；檢查 tools/check-bar.mjs
+- [觸圖製作的圓餅圖](docs/notes/tactile-pie.md)：piechart-gen.js（項目與數值 → 圓、分隔線、標籤、花紋起點）、「🥧 圓餅圖」對話框、`pg.pies`、花紋用填色（改內容時清掉重填）；檢查 tools/check-pie.mjs
 - [logo 與圖示](docs/notes/logo.md)：logo.svg／logo-small.svg、favicon 與桌面版 app.ico（tools/build-icons.mjs）、新頁面要加的 link
 - [輸入與輸出對照](docs/notes/bt-sync.md)：文字轉點字、點字轉文字的兩區游標連動與 Ctrl+J 跳到對應處（io-sync.js；_btSyncMap、_b2tSyncMap）；無法轉成點字的字元按一下跳過去；電腦八點模式的手打 ASCII 點字照原樣轉
 - [題號排版、排版後保住中文點字](docs/notes/bt-layout.md)：文字轉點字格式調整視窗裡的「🔢 題號排版」、格式調整套用時逐字比對補 zhEdit、差異報告（braille-translate.htm）

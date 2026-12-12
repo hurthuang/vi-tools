@@ -109,13 +109,14 @@
   .dd .menu button { white-space: nowrap; text-align: left; }
   kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 12px; background: var(--kbd); }
   /* 時鐘對話框 */
-  #clockDlg { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); width: min(460px, 94vw); padding: 14px 16px; }
-  #clockDlg::backdrop { background: rgba(0,0,0,.45); }
-  #clockDlg h3 { margin: 0 0 10px; font-size: 16px; }
-  #clockDlg textarea { width: 100%; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--input); color: var(--text); }
-  #clockDlg fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; padding: 4px 10px 6px; }
-  #clockDlg fieldset label, #clockDlg .chk { display: block; margin: 3px 0; }
-  #clockBox { margin-top: 4px; }
+  #clockDlg, #nlDlg, #cpDlg, #bcDlg, #pcDlg { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); width: min(460px, 94vw); padding: 14px 16px; }
+  #clockDlg::backdrop, #nlDlg::backdrop, #cpDlg::backdrop, #bcDlg::backdrop, #pcDlg::backdrop { background: rgba(0,0,0,.45); }
+  #clockDlg h3, #nlDlg h3, #cpDlg h3, #bcDlg h3, #pcDlg h3 { margin: 0 0 10px; font-size: 16px; }
+  #clockDlg textarea, #nlDlg textarea, #cpDlg textarea, #bcDlg textarea, #pcDlg textarea { width: 100%; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--input); color: var(--text); }
+  #clockDlg fieldset, #nlDlg fieldset, #cpDlg fieldset, #bcDlg fieldset, #pcDlg fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; padding: 4px 10px 6px; }
+  #clockDlg fieldset label, #clockDlg .chk, #nlDlg fieldset label, #nlDlg .chk, #cpDlg fieldset label, #cpDlg .chk, #bcDlg fieldset label, #bcDlg .chk, #pcDlg fieldset label, #pcDlg .chk { display: block; margin: 3px 0; }
+  #clockBox, #nlBox, #cpBox, #bcBox, #pcBox { margin-top: 4px; }
+  #nlDlg .nl-range input, #cpDlg .nl-range input, #bcDlg .nl-range input { width: 64px; margin-right: 8px; }
 </style>
 </head>
 <body>
@@ -246,7 +247,7 @@
 
   <!-- 右：頁面與設定 -->
   <aside>
-    <div class="bar" style="margin-bottom:6px"><h2 style="margin:0">③ 頁面</h2><span style="flex:1"></span><button id="btnBlank" title="在目前這頁後面加一張空白頁">＋ 空白頁</button><button id="btnClock" title="輸入時間產生時鐘的觸圖（一個時間一頁）">🕒 時鐘</button></div>
+    <div class="bar" style="margin-bottom:6px"><h2 style="margin:0">③ 頁面</h2><span style="flex:1"></span><button id="btnBlank" title="在目前這頁後面加一張空白頁">＋ 空白頁</button><button id="btnClock" title="輸入時間產生時鐘的觸圖（一個時間一頁）">🕒 時鐘</button><button id="btnNumline" title="輸入範圍與標記產生數線的觸圖">📏 數線</button><button id="btnCoord" title="輸入範圍與點、直線產生坐標平面的觸圖">📐 坐標</button><button id="btnBar" title="輸入項目與數值產生長條圖、折線圖、直方圖的觸圖">📊 統計圖</button><button id="btnPie" title="輸入項目與數值產生圓餅圖的觸圖">🥧 圓餅圖</button></div>
     <div id="pageList"><div class="muted">還沒有頁面</div></div>
 
     <div id="pageProps" hidden>
@@ -263,7 +264,27 @@
       <div id="clockBox" hidden>
         <h3>時鐘</h3>
         <div id="clockInfo"></div>
-        <div class="bar"><button id="btnRetime" title="重畫這個時鐘的指針（可以復原）">改時間</button><button id="btnClockAns" title="所有頁面的時鐘答案存成文字檔">匯出答案清單</button></div>
+        <div class="bar"><button id="btnRetime" title="重畫這個時鐘的指針（可以復原）">改時間</button><button id="btnClockAns" title="所有頁面的時鐘、數線、坐標平面答案存成文字檔">匯出答案清單</button></div>
+      </div>
+      <div id="nlBox" hidden>
+        <h3>數線</h3>
+        <div id="nlInfo"></div>
+        <div class="bar"><button id="btnNlEdit" title="改這條數線的範圍與標記，照原來的位置重畫（可以復原）">改內容</button><button id="btnNlAns" title="所有頁面的時鐘、數線、坐標平面答案存成文字檔">匯出答案清單</button></div>
+      </div>
+      <div id="pcBox" hidden>
+        <h3>圓餅圖</h3>
+        <div id="pcInfo"></div>
+        <div class="bar"><button id="btnPcEdit" title="改這個圓餅圖的資料與選項，照原來的位置重畫（可以復原）">改內容</button></div>
+      </div>
+      <div id="bcBox" hidden>
+        <h3>統計圖</h3>
+        <div id="bcInfo"></div>
+        <div class="bar"><button id="btnBcEdit" title="改這個統計圖的資料與選項，照原來的位置重畫（可以復原）">改內容</button></div>
+      </div>
+      <div id="cpBox" hidden>
+        <h3>坐標平面</h3>
+        <div id="cpInfo"></div>
+        <div class="bar"><button id="btnCpEdit" title="改這個坐標平面的範圍與標記，照原來的位置重畫（可以復原）">改內容</button><button id="btnCpAns" title="所有頁面的時鐘、數線、坐標平面答案存成文字檔">匯出答案清單</button></div>
       </div>
 
       <h3>標籤</h3>
@@ -321,10 +342,146 @@
     </div>
     <p id="ckMsg" class="warn" role="alert" style="min-height:1.2em;margin:6px 0"></p>
     <div class="bar">
-      <button type="button" id="ckAnsBtn" title="所有頁面的時鐘答案存成文字檔">匯出答案清單</button>
+      <button type="button" id="ckAnsBtn" title="所有頁面的時鐘、數線、坐標平面答案存成文字檔">匯出答案清單</button>
       <span style="flex:1"></span>
       <button type="button" id="ckCancel">取消</button>
       <button type="submit" id="ckOk" class="primary">產生</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="pcDlg" aria-labelledby="pcTitleH">
+  <form id="pcForm" method="dialog">
+    <h3 id="pcTitleH">🥧 圓餅圖</h3>
+    <label for="pcData">資料（一行一個項目：名稱和數值或百分率）</label>
+    <textarea id="pcData" rows="5" aria-describedby="pcDataHint"></textarea>
+    <p id="pcDataHint" class="muted" style="margin:2px 0 8px">例：喜歡 12、喜歡 40%（也可以從 Excel 複製兩欄貼上）。從 12 點鐘方向開始、順時針照順序畫。最多 10 個項目。</p>
+    <div class="field"><label for="pcShow">標籤</label><select id="pcShow"><option value="name">只有名稱</option><option value="pct">名稱和百分率（喜歡 20%）</option><option value="val">名稱和數值（喜歡 12）</option><option value="none">不標</option></select></div>
+    <label class="chk"><input type="checkbox" id="pcFill" checked> 扇形填不同的花紋（灰、點狀、斜線、格線、空白輪流）</label>
+    <div id="pcNewOpts">
+      <fieldset><legend>放在</legend>
+        <label><input type="radio" name="pcWhere" value="new" checked> 新的一頁（插在目前這頁後面）</label>
+        <label><input type="radio" name="pcWhere" value="here"> 目前這一頁</label>
+      </fieldset>
+      <div class="field"><label for="pcPageTitle">標題</label><input id="pcPageTitle" type="text" value="圓餅圖" style="width:200px"></div>
+    </div>
+    <p id="pcMsg" class="warn" role="alert" style="min-height:1.2em;margin:6px 0"></p>
+    <div class="bar">
+      <span style="flex:1"></span>
+      <button type="button" id="pcCancel">取消</button>
+      <button type="submit" id="pcOk" class="primary">產生</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="bcDlg" aria-labelledby="bcTitleH">
+  <form id="bcForm" method="dialog">
+    <h3 id="bcTitleH">📊 統計圖</h3>
+    <div class="field"><label for="bcKind">種類</label><select id="bcKind"><option value="bar">長條圖</option><option value="line">折線圖</option><option value="hist">直方圖</option></select></div>
+    <label for="bcData" id="bcDataLabel">資料（一行一個項目：名稱和數值）</label>
+    <textarea id="bcData" rows="5" aria-describedby="bcDataHint"></textarea>
+    <p id="bcDataHint" class="muted" style="margin:2px 0 8px">例：一班 25（也可以寫「一班：25」，或從 Excel 複製兩欄貼上）。最多 12 個項目，數值不能是負的。</p>
+    <div class="nl-range">
+      <label for="bcUnit">單位</label> <input id="bcUnit" type="text" placeholder="例：人">
+      <label for="bcCat">項目軸名稱</label> <input id="bcCat" type="text" placeholder="例：班級">
+    </div>
+    <div class="nl-range">
+      <label for="bcStep">每格</label> <input id="bcStep" type="text" placeholder="自動" aria-describedby="bcStepHint">
+      <label for="bcMax">最大值</label> <input id="bcMax" type="text" placeholder="自動">
+      <span id="bcMinWrap"><label for="bcMin">最小值</label> <input id="bcMin" type="text" placeholder="0"></span>
+    </div>
+    <p id="bcStepHint" class="muted" style="margin:2px 0 8px">空白就自動（最多 10 格，每格 1、2、5、10、20…）。<span id="bcMinHint">折線圖的最小值大於 0 時，縱軸 0 和最小值中間畫省略記號（鋸齒）。</span></p>
+    <div id="bcNewOpts">
+      <fieldset><legend>放在</legend>
+        <label><input type="radio" name="bcWhere" value="new" checked> 新的一頁（插在目前這頁後面）</label>
+        <label><input type="radio" name="bcWhere" value="here"> 目前這一頁</label>
+      </fieldset>
+      <div class="field"><label for="bcPageTitle">標題</label><input id="bcPageTitle" type="text" value="長條圖" style="width:200px"></div>
+    </div>
+    <div class="field" id="bcDirRow"><label for="bcDir">方向</label><select id="bcDir"><option value="v">直的（長條往上）</option><option value="h">橫的（長條往右，項目名稱長時用）</option></select></div>
+    <div class="field" id="bcFillRow"><label for="bcFill">長條填色</label><select id="bcFill"><option value="3">灰（比外框低）</option><option value="dots">點狀</option><option value="diag">斜線</option><option value="none">不填（只有外框）</option></select></div>
+    <label class="chk"><input type="checkbox" id="bcGrid" checked> 畫格線（灰色、比軸低）</label>
+    <label class="chk" id="bcPolyRow"><input type="checkbox" id="bcPoly"> 加畫次數分配折線（組中點連線，兩端接到 0）</label>
+    <label class="chk"><input type="checkbox" id="bcValues"> 標數值</label>
+    <label class="chk"><input type="checkbox" id="bcSign" checked> 數字前面加數字記號 ⠼</label>
+    <p id="bcMsg" class="warn" role="alert" style="min-height:1.2em;margin:6px 0"></p>
+    <div class="bar">
+      <span style="flex:1"></span>
+      <button type="button" id="bcCancel">取消</button>
+      <button type="submit" id="bcOk" class="primary">產生</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="cpDlg" aria-labelledby="cpTitle">
+  <form id="cpForm" method="dialog">
+    <h3 id="cpTitle">📐 坐標平面</h3>
+    <div class="nl-range">
+      <label for="cpXFrom">x 從</label> <input id="cpXFrom" type="text" value="-5">
+      <label for="cpXTo">到</label> <input id="cpXTo" type="text" value="5">
+    </div>
+    <div class="nl-range">
+      <label for="cpYFrom">y 從</label> <input id="cpYFrom" type="text" value="-5">
+      <label for="cpYTo">到</label> <input id="cpYTo" type="text" value="5">
+      <label for="cpStep">每格</label> <input id="cpStep" type="text" value="1" aria-describedby="cpRangeHint">
+    </div>
+    <p id="cpRangeHint" class="muted" style="margin:2px 0 8px">例：x、y 都從 -5 到 5 每格 1（四個象限）；都從 0 到 10（只有第一象限）。</p>
+    <label for="cpMarks" id="cpMarksLabel">標記（一行一題，一題一頁）</label>
+    <textarea id="cpMarks" rows="3" aria-describedby="cpMarksHint"></textarea>
+    <p id="cpMarksHint" class="muted" style="margin:2px 0 8px">點：A(2,3)、(2,3)、○A(2,3)（空心）。連線：A-B-C-A（用前面的點）、(0,0)-(2,3)。直線：y=2x+1、y=-1/2x+3、y=3、x=-2。同一題的標記用空格或頓號隔開；打「空白」產生只有格子的坐標平面。</p>
+    <div id="cpNewOpts">
+      <fieldset><legend>放在</legend>
+        <label><input type="radio" name="cpWhere" value="new" checked> 新的頁面（一題一頁，插在目前這頁後面）</label>
+        <label><input type="radio" name="cpWhere" value="here"> 目前這一頁（只能一題）</label>
+      </fieldset>
+      <div class="field"><label for="cpStart">題號從</label><input id="cpStart" type="number" min="1" step="1" value="1" style="width:80px"></div>
+      <label class="chk"><input type="checkbox" id="cpAns"> 標題寫上答案（練習用，例：第1題 A（2，3））</label>
+    </div>
+    <label class="chk"><input type="checkbox" id="cpGrid" checked> 畫格線（灰色、比軸低）</label>
+    <div class="field"><label for="cpEvery">標數字</label><select id="cpEvery"><option value="one">只標 1（x、y 軸各標一格）</option><option value="points">只標點的坐標</option><option value="auto">每格都標（放不下就跳著標）</option><option value="1">每一格</option><option value="2">每 2 格</option><option value="5">每 5 格</option><option value="none">不標</option></select></div>
+    <label class="chk"><input type="checkbox" id="cpSign" checked> 數字前面加數字記號 ⠼</label>
+    <p id="cpMsg" class="warn" role="alert" style="min-height:1.2em;margin:6px 0"></p>
+    <div class="bar">
+      <button type="button" id="cpAnsBtn" title="所有頁面的時鐘、數線、坐標平面答案存成文字檔">匯出答案清單</button>
+      <span style="flex:1"></span>
+      <button type="button" id="cpCancel">取消</button>
+      <button type="submit" id="cpOk" class="primary">產生</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="nlDlg" aria-labelledby="nlTitle">
+  <form id="nlForm" method="dialog">
+    <h3 id="nlTitle">📏 數線</h3>
+    <div class="nl-range">
+      <label for="nlFrom">從</label> <input id="nlFrom" type="text" value="0">
+      <label for="nlTo">到</label> <input id="nlTo" type="text" value="10">
+      <label for="nlStep">每格</label> <input id="nlStep" type="text" value="1" aria-describedby="nlRangeHint">
+    </div>
+    <p id="nlRangeHint" class="muted" style="margin:2px 0 8px">例：0 到 10 每格 1；-5 到 5 每格 1；0 到 2 每格 1/4（也可以寫 4分之1）；0 到 1 每格 0.1。</p>
+    <label for="nlMarks" id="nlMarksLabel">標記（一行一題）</label>
+    <textarea id="nlMarks" rows="3" aria-describedby="nlMarksHint"></textarea>
+    <p id="nlMarksHint" class="muted" style="margin:2px 0 8px">點：3、○5（空心）、A=2.5（點上面標 A）。範圍：x&gt;2、-1&lt;=x&lt;3（端點包含的畫實心、不包含的畫空心）。跳躍：0→3→7（也可以寫 0-&gt;3）。同一題的標記用空格或頓號隔開；打「空白」產生只有刻度的數線。</p>
+    <div id="nlNewOpts">
+      <fieldset><legend>放在</legend>
+        <label><input type="radio" name="nlWhere" value="new" checked> 新的頁面（插在目前這頁後面）</label>
+        <label><input type="radio" name="nlWhere" value="here"> 目前這一頁（只能一題）</label>
+      </fieldset>
+      <div class="field"><label for="nlPer">一頁放</label><select id="nlPer"><option value="1">1 條</option><option value="2">2 條</option><option value="3">3 條</option><option value="4">4 條</option></select></div>
+      <div class="field"><label for="nlStart">題號從</label><input id="nlStart" type="number" min="1" step="1" value="1" style="width:80px"></div>
+      <label class="chk"><input type="checkbox" id="nlAns"> 標題寫上答案（練習用，例：第1題 x&gt;2）</label>
+    </div>
+    <div class="field"><label for="nlEvery">標數字</label><select id="nlEvery"><option value="auto">自動（放得下就每格都標）</option><option value="1">每一格</option><option value="2">每 2 格</option><option value="5">每 5 格</option><option value="10">每 10 格</option><option value="ends">只標頭尾</option><option value="none">不標</option></select></div>
+    <label class="chk"><input type="checkbox" id="nlMixed" checked> 分數大於 1 寫成帶分數（1又1/4）</label>
+    <label class="chk"><input type="checkbox" id="nlReduce"> 分數約分（2/4 寫成 1/2）</label>
+    <label class="chk"><input type="checkbox" id="nlSign" checked> 數字前面加數字記號 ⠼</label>
+    <label class="chk"><input type="checkbox" id="nlJump"> 跳躍的弧上面標距離（+3）</label>
+    <p id="nlMsg" class="warn" role="alert" style="min-height:1.2em;margin:6px 0"></p>
+    <div class="bar">
+      <button type="button" id="nlAnsBtn" title="所有頁面的時鐘、數線、坐標平面答案存成文字檔">匯出答案清單</button>
+      <span style="flex:1"></span>
+      <button type="button" id="nlCancel">取消</button>
+      <button type="submit" id="nlOk" class="primary">產生</button>
     </div>
   </form>
 </dialog>
@@ -339,6 +496,10 @@
 <script src="shared.js"></script>
 <script src="prn-core.js"></script>
 <script src="clock-gen.js"></script>
+<script src="numline-gen.js"></script>
+<script src="coord-gen.js"></script>
+<script src="barchart-gen.js"></script>
+<script src="piechart-gen.js"></script>
 <script>
 (function () {
   'use strict';
@@ -1828,6 +1989,10 @@
         fills: pg.fills || [],
       };
       if (pg.clocks && pg.clocks.length) p.clocks = pg.clocks.map(c => ({ ...c }));
+      if (pg.numlines && pg.numlines.length) p.numlines = pg.numlines.map(c => ({ ...c }));
+      if (pg.coords && pg.coords.length) p.coords = pg.coords.map(c => ({ ...c }));
+      if (pg.bars && pg.bars.length) p.bars = pg.bars.map(c => ({ ...c }));
+      if (pg.pies && pg.pies.length) p.pies = pg.pies.map(c => ({ ...c }));
       const src = noPdfSrc && pg.src && pg.src.doc.kind === 'pdf' ? null : await packSrc(pg);
       if (src) p.src = src;
       data.pages.push(p);
@@ -1981,6 +2146,10 @@
         objs: (p.objs || []).map(cloneObj), labels: (p.labels || []).map(l => ({ ...l, brl: l.brl != null ? l.brl : labelBraille(l.text || '') })), fills: p.fills || [],
         src: null, opts: { ...defaultOpts(), ...((p.src && p.src.opts) || {}) }, undo: [],
         clocks: (p.clocks || []).map(c => ({ ...c })),
+        numlines: (p.numlines || []).map(c => ({ ...c })),
+        coords: (p.coords || []).map(c => ({ ...c })),
+        bars: (p.bars || []).map(c => ({ ...c })),
+        pies: (p.pies || []).map(c => ({ ...c })),
       };
       if (data.srcDoc && p.src && p.src.at) {
         // 中繼檔的附圖：來源是原卷上框好的位置；標籤先用中繼檔的（重框之後才改讀框裡的字）
@@ -2104,6 +2273,10 @@
     $('#titleText').value = pg.title;
     titleBrlEl.value = pg.titleBrl;
     renderClockBox(pg);
+    renderNlBox(pg);
+    renderCpBox(pg);
+    renderBcBox(pg);
+    renderPcBox(pg);
     showTitleWarn(pg);
     $('#genBox').hidden = !pg.src;
     $('#optMode').value = pg.opts.mode || 'auto';
@@ -2221,7 +2394,7 @@
 
   // ── 復原 ───────────────────────────────────────────
   const snapshot = (pg, dots = pg.dots && pg.dots.slice(), fillMask = pg.fillMask && pg.fillMask.slice()) =>
-    ({ dots, labels: pg.labels.map(l => ({ ...l, _row: undefined })), objs: objsOf(pg).map(cloneObj), src: pg.src, fig: pg.fig, fills: (pg.fills || []).map(f => ({ ...f })), fillMask, clocks: (pg.clocks || []).map(c => ({ ...c })) });
+    ({ dots, labels: pg.labels.map(l => ({ ...l, _row: undefined })), objs: objsOf(pg).map(cloneObj), src: pg.src, fig: pg.fig, fills: (pg.fills || []).map(f => ({ ...f })), fillMask, clocks: (pg.clocks || []).map(c => ({ ...c })), numlines: (pg.numlines || []).map(c => ({ ...c })), coords: (pg.coords || []).map(c => ({ ...c })), bars: (pg.bars || []).map(c => ({ ...c })), pies: (pg.pies || []).map(c => ({ ...c })) });
   function pushUndo(pg, snap = snapshot(pg)) {
     pg.undo.push(snap);
     if (pg.undo.length > 60) pg.undo.shift();
@@ -2230,8 +2403,8 @@
   function undo() {
     const pg = pages[cur]; if (!pg || !pg.undo.length) return;
     const s = pg.undo.pop();
-    pg.dots = s.dots; pg.labels = s.labels; pg.objs = s.objs || []; pg.src = s.src; pg.fig = s.fig; pg.fills = s.fills; pg.fillMask = s.fillMask; pg.clocks = s.clocks || []; selLabel = null;
-    if (s.title !== undefined) { pg.title = s.title; pg.titleBrl = s.titleBrl; }   // 時鐘改時間時標題跟著改過
+    pg.dots = s.dots; pg.labels = s.labels; pg.objs = s.objs || []; pg.src = s.src; pg.fig = s.fig; pg.fills = s.fills; pg.fillMask = s.fillMask; pg.clocks = s.clocks || []; pg.numlines = s.numlines || []; pg.coords = s.coords || []; pg.bars = s.bars || []; pg.pies = s.pies || []; selLabel = null;
+    if (s.title !== undefined) { pg.title = s.title; pg.titleBrl = s.titleBrl; }   // 時鐘改時間、數線改內容時標題跟著改過
     float = null; selBox = null; selItems = [];
     refreshAll();
   }
@@ -2340,7 +2513,10 @@
   //   line / arrow：起點、終點（箭頭尖端）；rect / ellipse：外框的兩個對角；pen：手畫的每一點
   //   搬移、翻轉、旋轉、縮放都只改控制點，重新轉成點，不會失真；粗細照原本
   const objsOf = pg => pg.objs || (pg.objs = []);
-  const cloneObj = o => { const n = { type: o.type, pts: o.pts.map(p => [p[0], p[1]]), thick: o.thick, dash: !!o.dash }; if (o.fill) n.fill = o.fill; if (o.tag) n.tag = o.tag; return n; };
+  const cloneObj = o => { const n = { type: o.type, pts: o.pts.map(p => [p[0], p[1]]), thick: o.thick, dash: !!o.dash }; if (o.fill) n.fill = o.fill; if (o.level) n.level = o.level; if (o.tag) n.tag = o.tag; return n; };
+  // 線的高度：一般和點字一樣高（LINE），level 1～6 是灰線（較低，例：坐標平面的格線）；灰線先畫，交叉處由一般的線蓋過
+  const objLevel = o => o.level > 0 && o.level < LINE ? o.level : LINE;
+  const byLevel = objs => objs.filter(o => objLevel(o) < LINE).concat(objs.filter(o => objLevel(o) === LINE));
   const FILLABLE = ['rect', 'ellipse'];
   const isLabelItem = it => 'brl' in it;
 
@@ -2444,7 +2620,7 @@
     const mask = pg.fillMask || (pg.fillMask = new Uint8Array(W * H));
     for (const o of objs) {
       for (const [i, v, m] of objFillCells(o)) if (!pg.dots[i] && !mask[i]) { pg.dots[i] = v; mask[i] = m; }
-      for (const i of objCells(o)) { pg.dots[i] = LINE; mask[i] = 0; }
+      for (const i of objCells(o)) { pg.dots[i] = objLevel(o); mask[i] = 0; }
     }
     pg.objs = objsOf(pg).filter(o => !objs.includes(o));
   }
@@ -2452,7 +2628,7 @@
   function withObjs(pg, fm) {
     const out = pg.dots.slice();
     for (const o of objsOf(pg)) for (const [i, v] of objFillCells(o)) if (!out[i] && !(pg.fillMask && pg.fillMask[i])) { out[i] = v; if (fm) fm[i] = 1; }
-    for (const o of objsOf(pg)) for (const i of objCells(o)) { out[i] = LINE; if (fm) fm[i] = 0; }
+    for (const o of byLevel(objsOf(pg))) for (const i of objCells(o)) { out[i] = objLevel(o); if (fm) fm[i] = 0; }
     return out;
   }
   function objMaskOf(pg) {
@@ -3265,13 +3441,17 @@
     if (list.length) $('#clockInfo').textContent = '這頁的時鐘：' + list.map(c => ClockGen.timeText(c.time)).join('、');
   }
 
-  // 答案清單：每頁的時鐘（空白鐘面不列）
+  // 答案清單：每頁的時鐘、數線、坐標平面（空白鐘面、沒有標記的數線、沒有點的坐標平面不列）
   function exportClockAnswers() {
     const rows = [];
-    pages.forEach((pg, i) => { for (const c of liveClocks(pg)) if (c.time) rows.push(`第 ${i + 1} 頁　${pg.title || '（無標題）'}：${ClockGen.timeText(c.time)}`); });
-    if (!rows.length) { const m = clockDlg.open ? $('#ckMsg') : $('#edStatus'); m.textContent = '還沒有畫了指針的時鐘'; return; }
-    download(new Blob(['﻿' + rows.join('\r\n') + '\r\n'], { type: 'text/plain;charset=utf-8' }), baseName() + '-答案.txt');
-    const m = clockDlg.open ? $('#ckMsg') : $('#edStatus');
+    pages.forEach((pg, i) => {
+      for (const c of liveClocks(pg)) if (c.time) rows.push(`第 ${i + 1} 頁　${pg.title || '（無標題）'}：${ClockGen.timeText(c.time)}`);
+      for (const c of liveNls(pg)) { const a = nlAnswer(c); if (a) rows.push(`第 ${i + 1} 頁　${pg.title || '（無標題）'}：${a}`); }
+      for (const c of liveCps(pg)) { const a = cpAnswer(c); if (a) rows.push(`第 ${i + 1} 頁　${pg.title || '（無標題）'}：${a}`); }
+    });
+    const m = clockDlg.open ? $('#ckMsg') : nlDlg.open ? $('#nlMsg') : cpDlg.open ? $('#cpMsg') : $('#edStatus');
+    if (!rows.length) { m.textContent = '還沒有答案（畫了指針的時鐘、有標記的數線、有點的坐標平面）'; return; }
+    download(new Blob(['\ufeff' + rows.join('\r\n') + '\r\n'], { type: 'text/plain;charset=utf-8' }), baseName() + '-答案.txt');
     m.textContent = `已存 ${baseName()}-答案.txt（${rows.length} 題）`;
   }
 
@@ -3284,6 +3464,660 @@
   // 時間欄按 Enter 直接產生（Shift+Enter 換行）
   $('#ckTimes').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#ckForm').requestSubmit(); } });
   clockDlg.addEventListener('cancel', e => { e.preventDefault(); closeClockDlg(); });
+
+  // ── 數線：輸入範圍與標記產生數線（numline-gen.js；docs/notes/tactile-numline.md） ──
+  //   pg.numlines = [{ id, from, to, step, marks, every, mixed, reduce, sign, jumpLabels, ans }]（from、to、step、marks 是輸入的文字）
+  //   數線的物件、標籤帶 tag「nl:<id>:…」；左端（axis:l）刪掉了就不算；改內容照原來的位置整條重畫
+  const nlDlg = $('#nlDlg');
+  const NL_KEY = 'tactile-numline-opts';
+  const nlsOf = pg => pg.numlines || (pg.numlines = []);
+  const liveNls = pg => nlsOf(pg).filter(c => objsOf(pg).some(o => o.tag === `nl:${c.id}:axis:l`));
+  const nlAnswer = c => c.marks.trim() ? NumLineGen.answerText(NumLineGen.parseMarks(c.marks).items, NumLineGen.numStyle(c.from, c.to, c.step), c) : '';
+  let nlMode = 'new', nlOpener = null, nlTargetId = null;
+
+  // 欄位 ↔ 設定
+  function setNlFields(o) {
+    if (o.from != null) $('#nlFrom').value = o.from;
+    if (o.to != null) $('#nlTo').value = o.to;
+    if (o.step != null) $('#nlStep').value = o.step;
+    if (o.every != null) $('#nlEvery').value = String(o.every);
+    for (const [k, el] of [['mixed', '#nlMixed'], ['reduce', '#nlReduce'], ['sign', '#nlSign'], ['jumpLabels', '#nlJump'], ['ans', '#nlAns']])
+      if (typeof o[k] === 'boolean') $(el).checked = o[k];
+    if (o.per) $('#nlPer').value = String(o.per);
+  }
+  function nlFields() {
+    const ev = $('#nlEvery').value;
+    return {
+      from: $('#nlFrom').value.trim(), to: $('#nlTo').value.trim(), step: $('#nlStep').value.trim(),
+      every: /^\d+$/.test(ev) ? +ev : ev, mixed: $('#nlMixed').checked, reduce: $('#nlReduce').checked,
+      sign: $('#nlSign').checked, jumpLabels: $('#nlJump').checked, ans: $('#nlAns').checked, per: +$('#nlPer').value,
+    };
+  }
+  function loadNlOpts() {
+    let o = {};
+    try { o = JSON.parse(localStorage.getItem(NL_KEY) || '{}'); } catch (e) {}
+    setNlFields(o);
+  }
+  function saveNlOpts(o) { try { localStorage.setItem(NL_KEY, JSON.stringify(o)); } catch (e) {} }
+
+  function nlShapes(c, cfg, items, pos, no) {
+    return NumLineGen.build({ id: c.id, area: AREA, y: pos.y, x0: pos.x0, x1: pos.x1, cfg, items, every: c.every,
+      mixed: c.mixed, reduce: c.reduce, sign: c.sign, jumpLabels: c.jumpLabels, no }, clockBrl);
+  }
+  // 一題的文字 → { items } 或 { error }
+  function nlParse(line, cfg) {
+    const { items, bad } = NumLineGen.parseMarks(line);
+    if (bad.length) return { error: `看不懂這些標記：${bad.join('、')}（寫法例：3、○5、A=2.5、x>2、0→3→7）` };
+    const out = NumLineGen.outside(items, cfg);
+    if (out.length) return { error: `這些標記超出數線的範圍：${out.join('、')}` };
+    return { items };
+  }
+  const nlTitle = (nos, answers, ans) => {
+    if (!nos.length) return '數線';
+    const head = nos.length === 1 ? `第${nos[0]}題` : `第${nos[0]}～${nos[nos.length - 1]}題`;
+    return head + (ans && answers.length ? ' ' + answers.join('；') : '');
+  };
+
+  function openNlDlg(mode) {
+    nlMode = mode; nlOpener = document.activeElement;
+    const pg = pages[cur], target = mode === 'edit' ? nlTarget(pg) : null;
+    if (mode === 'edit' && !target) return;
+    nlTargetId = target ? target.id : null;
+    $('#nlTitle').textContent = mode === 'edit' ? '📏 改數線' : '📏 數線';
+    $('#nlNewOpts').hidden = mode === 'edit';
+    $('#nlAnsBtn').hidden = mode === 'edit';
+    $('#nlOk').textContent = mode === 'edit' ? '重畫' : '產生';
+    $('#nlMarksLabel').textContent = mode === 'edit' ? '標記' : '標記（一行一題）';
+    $('#nlMarks').rows = mode === 'edit' ? 1 : 3;
+    $('#nlMsg').textContent = '';
+    if (mode === 'edit') { setNlFields(target); $('#nlMarks').value = target.marks; }
+    else {
+      loadNlOpts();
+      $('#nlStart').value = nextQuestionNo();
+      $('#nlForm').nlWhere.value = 'new';
+    }
+    nlDlg.showModal();
+    $('#nlMarks').focus(); $('#nlMarks').select();
+  }
+  function closeNlDlg() {
+    nlDlg.close();
+    if (nlOpener && document.contains(nlOpener)) nlOpener.focus();
+  }
+  // 改哪一條：選取的圖形屬於某條數線就用它，否則用這頁第一條
+  function nlTarget(pg) {
+    const list = pg ? liveNls(pg) : [];
+    if (!list.length) { $('#edStatus').textContent = '這頁沒有數線'; return null; }
+    const ids = new Set(selItems.map(it => NumLineGen.lineOf(it)).filter(Boolean));
+    return list.find(c => ids.has(c.id)) || list[0];
+  }
+
+  function generateNumlines() {
+    const msg = $('#nlMsg'), f = nlFields();
+    const cfg = NumLineGen.setup(f.from, f.to, f.step);
+    if (cfg.error) { msg.textContent = cfg.error; return false; }
+    const meta = { from: f.from, to: f.to, step: f.step, every: f.every, mixed: f.mixed, reduce: f.reduce, sign: f.sign, jumpLabels: f.jumpLabels };
+
+    if (nlMode === 'edit') {
+      const pg = pages[cur], c = liveNls(pg).find(x => x.id === nlTargetId);
+      if (!c) { msg.textContent = '找不到這條數線'; return false; }
+      const lines = $('#nlMarks').value.split(/\r?\n/).filter(s => s.trim());
+      if (lines.length > 1) { msg.textContent = '改數線一次只能一題（標記寫在同一行）'; return false; }
+      const marks = (lines[0] || '').trim(), p = nlParse(marks, cfg);
+      if (p.error) { msg.textContent = p.error; return false; }
+      const pos = NumLineGen.locate(objsOf(pg), c.id);
+      if (!pos) { msg.textContent = '找不到這條數線的位置'; return false; }
+      const noLabel = pg.labels.find(l => l.tag === `nl:${c.id}:no`);
+      const next = { ...c, ...meta, marks };
+      const r = nlShapes(next, cfg, p.items, pos, noLabel ? noLabel.text : '');
+      if (r.error) { msg.textContent = r.error; return false; }
+      const before = snapshot(pg);
+      before.title = pg.title; before.titleBrl = pg.titleBrl;
+      pushUndo(pg, before);
+      const oldAns = nlAnswer(c), newAns = nlAnswer(next);
+      pg.objs = NumLineGen.strip(objsOf(pg), c.id).concat(r.objs);
+      pg.labels = NumLineGen.strip(pg.labels, c.id).concat(r.labels);
+      Object.assign(c, meta, { marks });
+      if (c.ans && oldAns && newAns && pg.title.includes(oldAns)) setPageTitle(pg, pg.title.replace(oldAns, newAns));
+      selItems = []; float = null; selBox = null; selLabel = null;
+      refreshAll();
+      $('#edStatus').textContent = `數線已重畫${newAns ? '：' + newAns : ''}（Ctrl+Z 復原）`;
+      return true;
+    }
+
+    // 每一行一題；全部空白就產生一條只有刻度的數線
+    let lines = $('#nlMarks').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (!lines.length) lines = [''];
+    const probs = [];
+    for (const line of lines) {
+      const p = nlParse(line, cfg);
+      if (p.error) { msg.textContent = (lines.length > 1 ? `「${line}」：` : '') + p.error; return false; }
+      probs.push({ marks: /^(空白|無|-)$/.test(line) ? '' : line, items: p.items });
+    }
+    saveNlOpts({ ...meta, ans: f.ans, per: f.per });
+    const where = $('#nlForm').nlWhere.value;
+    let no = Math.max(1, Math.floor(+$('#nlStart').value) || 1);
+
+    if (where === 'here') {
+      if (probs.length > 1) { msg.textContent = '放進目前這一頁一次只能一題；要一次做很多題請選「新的頁面」'; return false; }
+      let pg = pages[cur];
+      if (!pg) pg = addBlankPage();
+      const pr = probs[0], c = { id: newClockId(), ...meta, marks: pr.marks, ans: f.ans };
+      const r = nlShapes(c, cfg, pr.items, { y: Math.round(AREA.y + AREA.h / 2) }, '');
+      if (r.error) { msg.textContent = r.error; return false; }
+      pushUndo(pg);
+      objsOf(pg).push(...r.objs); pg.labels.push(...r.labels);
+      nlsOf(pg).push(c);
+      if (!pg.title) setPageTitle(pg, nlTitle(pr.marks ? [no] : [], pr.marks ? [nlAnswer(c)] : [], f.ans));
+      refreshAll();
+      $('#edStatus').textContent = '已放上數線（Ctrl+Z 復原）；要搬動請用「選取」工具拉框';
+      return true;
+    }
+
+    // 新的頁面：一頁 per 條，平均分配高度
+    const built = [];
+    for (let i = 0; i < probs.length; i += f.per) {
+      const group = probs.slice(i, i + f.per), band = AREA.h / group.length;
+      const page = { objs: [], labels: [], numlines: [], nos: [], answers: [] };
+      for (let j = 0; j < group.length; j++) {
+        const pr = group[j], c = { id: newClockId(), ...meta, marks: pr.marks, ans: f.ans };
+        const thisNo = pr.marks ? no++ : null;
+        const y = Math.round(AREA.y + band * j + band * 0.55);
+        const r = nlShapes(c, cfg, pr.items, { y }, f.per > 1 && thisNo ? `${thisNo}.` : '');
+        if (r.error) { msg.textContent = r.error; return false; }
+        page.objs.push(...r.objs); page.labels.push(...r.labels); page.numlines.push(c);
+        if (thisNo) { page.nos.push(thisNo); page.answers.push(nlAnswer(c)); }
+      }
+      built.push(page);
+    }
+    const replaceFirst = onlyEmptyPage();
+    if (replaceFirst) pages.length = 0;
+    let at = replaceFirst ? 0 : cur + 1;
+    const first = at;
+    for (const b of built) {
+      const title = nlTitle(b.nos, b.answers, f.ans);
+      pages.splice(at++, 0, {
+        title, titleBrl: titleBraille(title).braille, dots: new Uint8Array(W * H), fillMask: new Uint8Array(W * H),
+        objs: b.objs, labels: b.labels, fills: [], src: null, opts: defaultOpts(), undo: [], numlines: b.numlines,
+      });
+    }
+    markDirty();
+    selectPage(first);
+    $('#edStatus').textContent = `已產生 ${built.length} 頁數線（第 ${first + 1}～${at} 頁）`;
+    return true;
+  }
+
+  function renderNlBox(pg) {
+    const list = pg ? liveNls(pg) : [];
+    $('#nlBox').hidden = !list.length;
+    if (list.length) $('#nlInfo').textContent = '這頁的數線：' + list.map(c => `${c.from}～${c.to}` + (nlAnswer(c) ? '（' + nlAnswer(c) + '）' : '')).join('；');
+  }
+
+  $('#btnNumline').onclick = () => openNlDlg('new');
+  $('#btnNlEdit').onclick = () => openNlDlg('edit');
+  $('#btnNlAns').onclick = exportClockAnswers;
+  $('#nlAnsBtn').onclick = exportClockAnswers;
+  $('#nlCancel').onclick = closeNlDlg;
+  $('#nlForm').addEventListener('submit', e => { e.preventDefault(); if (generateNumlines()) closeNlDlg(); });
+  // 改數線時標記欄按 Enter 直接重畫；新的數線一行一題，Ctrl+Enter 產生
+  $('#nlMarks').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    if (nlMode === 'edit' ? !e.shiftKey : e.ctrlKey) { e.preventDefault(); $('#nlForm').requestSubmit(); }
+  });
+  nlDlg.addEventListener('cancel', e => { e.preventDefault(); closeNlDlg(); });
+
+  // ── 坐標平面：輸入範圍與標記產生坐標平面（coord-gen.js；docs/notes/tactile-coord.md） ──
+  //   pg.coords = [{ id, xFrom, xTo, yFrom, yTo, step, marks, every, grid, sign, ans }]（範圍、marks 是輸入的文字）
+  //   物件、標籤帶 tag「cp:<id>:…」；x 軸箭頭（axis:xr）刪掉了就不算；改內容照原來的位置重畫（搬過的也照搬過的位置）
+  const cpDlg = $('#cpDlg');
+  const CP_KEY = 'tactile-coord-opts';
+  const cpsOf = pg => pg.coords || (pg.coords = []);
+  const liveCps = pg => cpsOf(pg).filter(c => objsOf(pg).some(o => o.tag === `cp:${c.id}:axis:xr`));
+  const cpCfg = c => CoordGen.setup(c.xFrom, c.xTo, c.yFrom, c.yTo, c.step);
+  const cpAnswer = c => c.marks.trim() ? CoordGen.answerText(CoordGen.parseMarks(c.marks).items) : '';
+  let cpMode = 'new', cpOpener = null, cpTargetId = null;
+
+  function setCpFields(o) {
+    for (const [k, el] of [['xFrom', '#cpXFrom'], ['xTo', '#cpXTo'], ['yFrom', '#cpYFrom'], ['yTo', '#cpYTo'], ['step', '#cpStep']])
+      if (o[k] != null) $(el).value = o[k];
+    if (o.every != null) $('#cpEvery').value = String(o.every);
+    for (const [k, el] of [['grid', '#cpGrid'], ['sign', '#cpSign'], ['ans', '#cpAns']])
+      if (typeof o[k] === 'boolean') $(el).checked = o[k];
+  }
+  function cpFields() {
+    const ev = $('#cpEvery').value;
+    return {
+      xFrom: $('#cpXFrom').value.trim(), xTo: $('#cpXTo').value.trim(), yFrom: $('#cpYFrom').value.trim(), yTo: $('#cpYTo').value.trim(),
+      step: $('#cpStep').value.trim(), every: /^\d+$/.test(ev) ? +ev : ev,
+      grid: $('#cpGrid').checked, sign: $('#cpSign').checked, ans: $('#cpAns').checked,
+    };
+  }
+  function loadCpOpts() {
+    let o = {};
+    try { o = JSON.parse(localStorage.getItem(CP_KEY) || '{}'); } catch (e) {}
+    setCpFields(o);
+  }
+  function saveCpOpts(o) { try { localStorage.setItem(CP_KEY, JSON.stringify(o)); } catch (e) {} }
+
+  const cpShapes = (c, cfg, items, d = {}) => CoordGen.build({ id: c.id, area: AREA, cfg, items, every: c.every, grid: c.grid, sign: c.sign, dx: d.dx, dy: d.dy }, clockBrl);
+  // 一題的文字 → { items } 或 { error }
+  function cpParse(line, cfg) {
+    const { items, bad } = CoordGen.parseMarks(line);
+    if (bad.length) return { error: `看不懂這些標記：${bad.join('、')}（寫法例：A(2,3)、○(1,-2)、A-B-C-A、y=2x+1、x=-2）` };
+    const und = CoordGen.undefinedNames(items);
+    if (und.length) return { error: `連線用到的點沒有寫坐標：${und.join('、')}（例：A(0,0) B(3,4) A-B）` };
+    const out = CoordGen.outside(items, cfg);
+    if (out.length) return { error: `這些標記超出坐標平面的範圍：${out.join('、')}` };
+    return { items };
+  }
+  const cpTitle = (no, answer, ans) => no == null ? '坐標平面' : `第${no}題` + (ans && answer ? ' ' + answer : '');
+
+  function openCpDlg(mode) {
+    cpMode = mode; cpOpener = document.activeElement;
+    const pg = pages[cur], target = mode === 'edit' ? cpTarget(pg) : null;
+    if (mode === 'edit' && !target) return;
+    cpTargetId = target ? target.id : null;
+    $('#cpTitle').textContent = mode === 'edit' ? '📐 改坐標平面' : '📐 坐標平面';
+    $('#cpNewOpts').hidden = mode === 'edit';
+    $('#cpAnsBtn').hidden = mode === 'edit';
+    $('#cpOk').textContent = mode === 'edit' ? '重畫' : '產生';
+    $('#cpMarksLabel').textContent = mode === 'edit' ? '標記' : '標記（一行一題，一題一頁）';
+    $('#cpMarks').rows = mode === 'edit' ? 1 : 3;
+    $('#cpMsg').textContent = '';
+    if (mode === 'edit') { setCpFields(target); $('#cpMarks').value = target.marks; }
+    else {
+      loadCpOpts();
+      $('#cpStart').value = nextQuestionNo();
+      $('#cpForm').cpWhere.value = 'new';
+    }
+    cpDlg.showModal();
+    $('#cpMarks').focus(); $('#cpMarks').select();
+  }
+  function closeCpDlg() {
+    cpDlg.close();
+    if (cpOpener && document.contains(cpOpener)) cpOpener.focus();
+  }
+  function cpTarget(pg) {
+    const list = pg ? liveCps(pg) : [];
+    if (!list.length) { $('#edStatus').textContent = '這頁沒有坐標平面'; return null; }
+    const ids = new Set(selItems.map(it => CoordGen.planeOf(it)).filter(Boolean));
+    return list.find(c => ids.has(c.id)) || list[0];
+  }
+
+  function generateCoords() {
+    const msg = $('#cpMsg'), f = cpFields();
+    const cfg = CoordGen.setup(f.xFrom, f.xTo, f.yFrom, f.yTo, f.step);
+    if (cfg.error) { msg.textContent = cfg.error; return false; }
+    const meta = { xFrom: f.xFrom, xTo: f.xTo, yFrom: f.yFrom, yTo: f.yTo, step: f.step, every: f.every, grid: f.grid, sign: f.sign };
+
+    if (cpMode === 'edit') {
+      const pg = pages[cur], c = liveCps(pg).find(x => x.id === cpTargetId);
+      if (!c) { msg.textContent = '找不到這個坐標平面'; return false; }
+      const lines = $('#cpMarks').value.split(/\r?\n/).filter(s => s.trim());
+      if (lines.length > 1) { msg.textContent = '改坐標平面一次只能一題（標記寫在同一行）'; return false; }
+      const marks = (lines[0] || '').trim(), p = cpParse(marks, cfg);
+      if (p.error) { msg.textContent = p.error; return false; }
+      // 照原來的位置：原本的設定在頁面正中間時箭頭應該在哪，跟現在差多少就搬多少
+      const now = CoordGen.locate(objsOf(pg), c.id), oldCfg = cpCfg(c);
+      const old = oldCfg.ok ? cpShapes(c, oldCfg, CoordGen.parseMarks(c.marks).items) : null;
+      const d = now && old && !old.error ? { dx: now.x[0] - old.tips.x[0], dy: now.y[1] - old.tips.y[1] } : {};
+      const next = { ...c, ...meta, marks };
+      const r = cpShapes(next, cfg, p.items, d);
+      if (r.error) { msg.textContent = r.error; return false; }
+      const before = snapshot(pg);
+      before.title = pg.title; before.titleBrl = pg.titleBrl;
+      pushUndo(pg, before);
+      const oldAns = cpAnswer(c), newAns = cpAnswer(next);
+      pg.objs = CoordGen.strip(objsOf(pg), c.id).concat(r.objs);
+      pg.labels = CoordGen.strip(pg.labels, c.id).concat(r.labels);
+      Object.assign(c, meta, { marks });
+      if (c.ans && oldAns && newAns && pg.title.includes(oldAns)) setPageTitle(pg, pg.title.replace(oldAns, newAns));
+      selItems = []; float = null; selBox = null; selLabel = null;
+      refreshAll();
+      $('#edStatus').textContent = `坐標平面已重畫${newAns ? '：' + newAns : ''}（Ctrl+Z 復原）`;
+      return true;
+    }
+
+    let lines = $('#cpMarks').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (!lines.length) lines = [''];
+    const probs = [];
+    for (const line of lines) {
+      const p = cpParse(line, cfg);
+      if (p.error) { msg.textContent = (lines.length > 1 ? `「${line}」：` : '') + p.error; return false; }
+      probs.push({ marks: /^(空白|無|-)$/.test(line) ? '' : line, items: p.items });
+    }
+    saveCpOpts({ ...meta, ans: f.ans });
+    const where = $('#cpForm').cpWhere.value;
+    let no = Math.max(1, Math.floor(+$('#cpStart').value) || 1);
+
+    if (where === 'here') {
+      if (probs.length > 1) { msg.textContent = '放進目前這一頁一次只能一題；要一次做很多題請選「新的頁面」'; return false; }
+      let pg = pages[cur];
+      if (!pg) pg = addBlankPage();
+      const pr = probs[0], c = { id: newClockId(), ...meta, marks: pr.marks, ans: f.ans };
+      const r = cpShapes(c, cfg, pr.items);
+      if (r.error) { msg.textContent = r.error; return false; }
+      pushUndo(pg);
+      objsOf(pg).push(...r.objs); pg.labels.push(...r.labels);
+      cpsOf(pg).push(c);
+      if (!pg.title) setPageTitle(pg, cpTitle(pr.marks ? no : null, cpAnswer(c), f.ans));
+      refreshAll();
+      $('#edStatus').textContent = '已放上坐標平面（Ctrl+Z 復原）；要搬動請用「選取」工具拉框';
+      return true;
+    }
+
+    // 新的頁面：一題一頁
+    const built = [];
+    for (const pr of probs) {
+      const c = { id: newClockId(), ...meta, marks: pr.marks, ans: f.ans };
+      const r = cpShapes(c, cfg, pr.items);
+      if (r.error) { msg.textContent = r.error; return false; }
+      built.push({ c, r, title: cpTitle(pr.marks ? no++ : null, cpAnswer(c), f.ans) });
+    }
+    const replaceFirst = onlyEmptyPage();
+    if (replaceFirst) pages.length = 0;
+    let at = replaceFirst ? 0 : cur + 1;
+    const first = at;
+    for (const b of built) {
+      pages.splice(at++, 0, {
+        title: b.title, titleBrl: titleBraille(b.title).braille, dots: new Uint8Array(W * H), fillMask: new Uint8Array(W * H),
+        objs: b.r.objs, labels: b.r.labels, fills: [], src: null, opts: defaultOpts(), undo: [], coords: [b.c],
+      });
+    }
+    markDirty();
+    selectPage(first);
+    $('#edStatus').textContent = `已產生 ${built.length} 頁坐標平面（第 ${first + 1}～${at} 頁）`;
+    return true;
+  }
+
+  function renderCpBox(pg) {
+    const list = pg ? liveCps(pg) : [];
+    $('#cpBox').hidden = !list.length;
+    if (list.length) $('#cpInfo').textContent = '這頁的坐標平面：' + list.map(c => `x ${c.xFrom}～${c.xTo}、y ${c.yFrom}～${c.yTo}` + (cpAnswer(c) ? '（' + cpAnswer(c) + '）' : '')).join('；');
+  }
+
+  $('#btnCoord').onclick = () => openCpDlg('new');
+  $('#btnCpEdit').onclick = () => openCpDlg('edit');
+  $('#btnCpAns').onclick = exportClockAnswers;
+  $('#cpAnsBtn').onclick = exportClockAnswers;
+  $('#cpCancel').onclick = closeCpDlg;
+  $('#cpForm').addEventListener('submit', e => { e.preventDefault(); if (generateCoords()) closeCpDlg(); });
+  $('#cpMarks').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    if (cpMode === 'edit' ? !e.shiftKey : e.ctrlKey) { e.preventDefault(); $('#cpForm').requestSubmit(); }
+  });
+  cpDlg.addEventListener('cancel', e => { e.preventDefault(); closeCpDlg(); });
+
+  // ── 統計圖：輸入項目與數值產生長條圖、折線圖、直方圖（barchart-gen.js；docs/notes/tactile-bar.md） ──
+  //   pg.bars = [{ id, kind, data, unit, cat, step, max, min, dir, fill, grid, values, poly, sign }]（data、step、max、min 是輸入的文字；kind：bar 長條圖、line 折線圖、hist 直方圖，舊檔沒有 kind 是長條圖）
+  //   物件、標籤帶 tag「bc:<id>:…」；縱軸（axis:y，起點是原點）刪掉了就不算；改內容照原來的位置重畫（搬過的也照搬過的位置）
+  const bcDlg = $('#bcDlg');
+  const BC_KEY = 'tactile-bar-opts';
+  const bcsOf = pg => pg.bars || (pg.bars = []);
+  const liveBcs = pg => bcsOf(pg).filter(c => objsOf(pg).some(o => o.tag === `bc:${c.id}:axis:y`));
+  let bcMode = 'new', bcOpener = null, bcTargetId = null;
+
+  function setBcFields(o) {
+    for (const [k, el] of [['kind', '#bcKind'], ['data', '#bcData'], ['unit', '#bcUnit'], ['cat', '#bcCat'], ['step', '#bcStep'], ['max', '#bcMax'], ['min', '#bcMin'], ['dir', '#bcDir'], ['fill', '#bcFill']])
+      if (o[k] != null) $(el).value = o[k];
+    for (const [k, el] of [['grid', '#bcGrid'], ['values', '#bcValues'], ['poly', '#bcPoly'], ['sign', '#bcSign']])
+      if (typeof o[k] === 'boolean') $(el).checked = o[k];
+    bcKindChanged();
+  }
+  const BC_NAMES = { bar: '長條圖', line: '折線圖', hist: '直方圖' };
+  // 種類換了：只顯示用得到的欄位，換說明、預設標題
+  function bcKindChanged() {
+    const k = $('#bcKind').value;
+    $('#bcDirRow').hidden = k !== 'bar';
+    $('#bcFillRow').hidden = k === 'line';
+    $('#bcPolyRow').hidden = k !== 'hist';
+    $('#bcMinWrap').hidden = $('#bcMinHint').hidden = k !== 'line';
+    $('#bcDataLabel').textContent = k === 'hist' ? '資料（一行一組：組距和次數）' : '資料（一行一個項目：名稱和數值）';
+    $('#bcDataHint').textContent = k === 'hist' ? '例：40～50 3（40 以上 50 未滿有 3 人；也可以寫 40-50、40以上50未滿）。組要一個接一個。最多 12 組。'
+      : k === 'line' ? '例：一月 12（也可以從 Excel 複製兩欄貼上）。照順序連線。最多 12 個項目，數值不能是負的。'
+      : '例：一班 25（也可以寫「一班：25」，或從 Excel 複製兩欄貼上）。最多 12 個項目，數值不能是負的。';
+    const t = $('#bcPageTitle');
+    if (Object.values(BC_NAMES).includes(t.value.trim()) || !t.value.trim()) t.value = BC_NAMES[k];
+  }
+  function bcFields() {
+    return {
+      kind: $('#bcKind').value, data: $('#bcData').value, unit: $('#bcUnit').value.trim(), cat: $('#bcCat').value.trim(), step: $('#bcStep').value.trim(), max: $('#bcMax').value.trim(), min: $('#bcMin').value.trim(),
+      dir: $('#bcDir').value, fill: $('#bcFill').value, grid: $('#bcGrid').checked, values: $('#bcValues').checked, poly: $('#bcPoly').checked, sign: $('#bcSign').checked,
+    };
+  }
+  function loadBcOpts() {
+    let o = {};
+    try { o = JSON.parse(localStorage.getItem(BC_KEY) || '{}'); } catch (e) {}
+    setBcFields({ kind: o.kind || 'bar', dir: o.dir, fill: o.fill, grid: o.grid, values: o.values, poly: o.poly, sign: o.sign });
+  }
+  function saveBcOpts(o) { try { localStorage.setItem(BC_KEY, JSON.stringify({ kind: o.kind, dir: o.dir, fill: o.fill, grid: o.grid, values: o.values, poly: o.poly, sign: o.sign })); } catch (e) {} }
+
+  // 設定 → { r: build 的結果 } 或 { error }
+  function bcShapes(c, d = {}) {
+    const { items, bad } = BarGen.parseData(c.data);
+    if (bad.length) return { error: `看不懂這幾行：${bad.join('、')}（寫法例：一班 25）` };
+    const kind = c.kind || 'bar', cl = kind === 'hist' ? BarGen.classes(items) : {};
+    if (cl.error) return { error: cl.error };
+    const sc = BarGen.scale(items, c.step, c.max, kind === 'line' ? c.min || '' : '');
+    if (sc.error) return { error: sc.error };
+    const r = BarGen.build({ id: c.id, area: AREA, items, sc, kind, cs: cl.cs, poly: c.poly, dir: c.dir, fill: c.fill, grid: c.grid, values: c.values, sign: c.sign, unit: c.unit, cat: c.cat, dx: d.dx, dy: d.dy }, clockBrl);
+    return r.error ? { error: r.error } : { r };
+  }
+
+  function openBcDlg(mode) {
+    bcMode = mode; bcOpener = document.activeElement;
+    const pg = pages[cur], target = mode === 'edit' ? bcTarget(pg) : null;
+    if (mode === 'edit' && !target) return;
+    bcTargetId = target ? target.id : null;
+    $('#bcTitleH').textContent = mode === 'edit' ? '📊 改統計圖' : '📊 統計圖';
+    $('#bcNewOpts').hidden = mode === 'edit';
+    $('#bcOk').textContent = mode === 'edit' ? '重畫' : '產生';
+    $('#bcMsg').textContent = '';
+    if (mode === 'edit') setBcFields({ min: '', poly: false, ...target, kind: target.kind || 'bar' });
+    else {
+      $('#bcPageTitle').value = '';
+      loadBcOpts();
+      $('#bcForm').bcWhere.value = 'new';
+    }
+    bcDlg.showModal();
+    $('#bcData').focus();
+  }
+  function closeBcDlg() {
+    bcDlg.close();
+    if (bcOpener && document.contains(bcOpener)) bcOpener.focus();
+  }
+  function bcTarget(pg) {
+    const list = pg ? liveBcs(pg) : [];
+    if (!list.length) { $('#edStatus').textContent = '這頁沒有統計圖'; return null; }
+    const ids = new Set(selItems.map(it => BarGen.chartOf(it)).filter(Boolean));
+    return list.find(c => ids.has(c.id)) || list[0];
+  }
+
+  function generateBars() {
+    const msg = $('#bcMsg'), f = bcFields();
+    if (bcMode === 'edit') {
+      const pg = pages[cur], c = liveBcs(pg).find(x => x.id === bcTargetId);
+      if (!c) { msg.textContent = '找不到這個統計圖'; return false; }
+      // 照原來的位置：原本的設定畫在預設位置時原點在哪，跟現在差多少就搬多少
+      const now = BarGen.locate(objsOf(pg), c.id), old = bcShapes(c);
+      const d = now && old.r ? { dx: now[0] - old.r.origin[0], dy: now[1] - old.r.origin[1] } : {};
+      const next = { ...c, ...f };
+      const s = bcShapes(next, d);
+      if (s.error) { msg.textContent = s.error; return false; }
+      pushUndo(pg);
+      pg.objs = BarGen.strip(objsOf(pg), c.id).concat(s.r.objs);
+      pg.labels = BarGen.strip(pg.labels, c.id).concat(s.r.labels);
+      Object.assign(c, f);
+      selItems = []; float = null; selBox = null; selLabel = null;
+      refreshAll();
+      $('#edStatus').textContent = BC_NAMES[c.kind || 'bar'] + '已重畫（Ctrl+Z 復原）';
+      return true;
+    }
+    const c = { id: newClockId(), ...f };
+    const s = bcShapes(c);
+    if (s.error) { msg.textContent = s.error; return false; }
+    saveBcOpts(f);
+    const title = $('#bcPageTitle').value.trim();
+    if ($('#bcForm').bcWhere.value === 'here') {
+      let pg = pages[cur];
+      if (!pg) pg = addBlankPage();
+      pushUndo(pg);
+      objsOf(pg).push(...s.r.objs); pg.labels.push(...s.r.labels);
+      bcsOf(pg).push(c);
+      if (!pg.title && title) setPageTitle(pg, title);
+      refreshAll();
+      $('#edStatus').textContent = `已放上${BC_NAMES[c.kind]}（Ctrl+Z 復原）；要搬動請用「選取」工具拉框`;
+      return true;
+    }
+    const replaceFirst = onlyEmptyPage();
+    if (replaceFirst) pages.length = 0;
+    const at = replaceFirst ? 0 : cur + 1;
+    pages.splice(at, 0, {
+      title, titleBrl: title ? titleBraille(title).braille : '', dots: new Uint8Array(W * H), fillMask: new Uint8Array(W * H),
+      objs: s.r.objs, labels: s.r.labels, fills: [], src: null, opts: defaultOpts(), undo: [], bars: [c],
+    });
+    markDirty();
+    selectPage(at);
+    $('#edStatus').textContent = `已產生${BC_NAMES[c.kind]}（第 ${at + 1} 頁）`;
+    return true;
+  }
+
+  function renderBcBox(pg) {
+    const list = pg ? liveBcs(pg) : [];
+    $('#bcBox').hidden = !list.length;
+    if (list.length) $('#bcInfo').textContent = '這頁的統計圖：' + list.map(c => BC_NAMES[c.kind || 'bar'] + '（' + BarGen.parseData(c.data).items.map(it => it.name + ' ' + it.v).join('、') + '）').join('；');
+  }
+
+  $('#btnBar').onclick = () => openBcDlg('new');
+  $('#btnBcEdit').onclick = () => openBcDlg('edit');
+  $('#bcCancel').onclick = closeBcDlg;
+  $('#bcKind').addEventListener('change', bcKindChanged);
+  $('#bcForm').addEventListener('submit', e => { e.preventDefault(); if (generateBars()) closeBcDlg(); });
+  // 資料一行一個項目，Ctrl+Enter 產生
+  $('#bcData').addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey && !e.isComposing) { e.preventDefault(); $('#bcForm').requestSubmit(); } });
+  bcDlg.addEventListener('cancel', e => { e.preventDefault(); closeBcDlg(); });
+
+  // ── 圓餅圖：輸入項目與數值產生圓餅圖（piechart-gen.js；docs/notes/tactile-pie.md） ──
+  //   pg.pies = [{ id, data, show, fill }]；物件、標籤帶 tag「pc:<id>:…」；圓（circle）刪掉了就不算
+  //   扇形的花紋用填色（floodFill）填在點陣上，不跟著物件：改內容時先清掉圓裡的填色再重填
+  const pcDlg = $('#pcDlg');
+  const PC_KEY = 'tactile-pie-opts';
+  const pcsOf = pg => pg.pies || (pg.pies = []);
+  const livePcs = pg => pcsOf(pg).filter(c => objsOf(pg).some(o => o.tag === `pc:${c.id}:circle`));
+  let pcMode = 'new', pcOpener = null, pcTargetId = null;
+
+  function pcShapes(c, d = {}) {
+    const { items, bad } = PieGen.parseData(c.data);
+    if (bad.length) return { error: `看不懂這幾行：${bad.join('、')}（寫法例：喜歡 12）` };
+    const r = PieGen.build({ id: c.id, area: AREA, items, show: c.show, fill: c.fill, dx: d.dx, dy: d.dy }, clockBrl);
+    return r.error ? { error: r.error } : { r };
+  }
+  // 清掉圓裡（含外框外 1 點）的填色
+  function clearPieFill(pg, center, r) {
+    const mask = pg.fillMask || (pg.fillMask = new Uint8Array(W * H));
+    for (let y = Math.max(0, Math.floor(center[1] - r - 1)); y <= Math.min(H - 1, Math.ceil(center[1] + r + 1)); y++)
+      for (let x = Math.max(0, Math.floor(center[0] - r - 1)); x <= Math.min(W - 1, Math.ceil(center[0] + r + 1)); x++) {
+        const i = y * W + x;
+        if (Math.hypot(x - center[0], y - center[1]) <= r + 1 && (mask[i] || (pg.dots[i] > 0 && pg.dots[i] < LINE))) { pg.dots[i] = 0; mask[i] = 0; }
+      }
+  }
+  const fillPie = (pg, seeds) => { for (const s of seeds) floodFill(pg, s.x, s.y, s.v); };
+
+  function openPcDlg(mode) {
+    pcMode = mode; pcOpener = document.activeElement;
+    const pg = pages[cur], target = mode === 'edit' ? pcTarget(pg) : null;
+    if (mode === 'edit' && !target) return;
+    pcTargetId = target ? target.id : null;
+    $('#pcTitleH').textContent = mode === 'edit' ? '🥧 改圓餅圖' : '🥧 圓餅圖';
+    $('#pcNewOpts').hidden = mode === 'edit';
+    $('#pcOk').textContent = mode === 'edit' ? '重畫' : '產生';
+    $('#pcMsg').textContent = '';
+    if (mode === 'edit') { $('#pcData').value = target.data; $('#pcShow').value = target.show; $('#pcFill').checked = target.fill; }
+    else {
+      let o = {};
+      try { o = JSON.parse(localStorage.getItem(PC_KEY) || '{}'); } catch (e) {}
+      if (o.show) $('#pcShow').value = o.show;
+      if (typeof o.fill === 'boolean') $('#pcFill').checked = o.fill;
+      $('#pcForm').pcWhere.value = 'new';
+      $('#pcPageTitle').value = '圓餅圖';
+    }
+    pcDlg.showModal();
+    $('#pcData').focus();
+  }
+  function closePcDlg() {
+    pcDlg.close();
+    if (pcOpener && document.contains(pcOpener)) pcOpener.focus();
+  }
+  function pcTarget(pg) {
+    const list = pg ? livePcs(pg) : [];
+    if (!list.length) { $('#edStatus').textContent = '這頁沒有圓餅圖'; return null; }
+    const ids = new Set(selItems.map(it => PieGen.chartOf(it)).filter(Boolean));
+    return list.find(c => ids.has(c.id)) || list[0];
+  }
+
+  function generatePies() {
+    const msg = $('#pcMsg'), f = { data: $('#pcData').value, show: $('#pcShow').value, fill: $('#pcFill').checked };
+    if (pcMode === 'edit') {
+      const pg = pages[cur], c = livePcs(pg).find(x => x.id === pcTargetId);
+      if (!c) { msg.textContent = '找不到這個圓餅圖'; return false; }
+      const now = PieGen.locate(objsOf(pg), c.id), old = pcShapes(c);
+      const d = now && old.r ? { dx: now.center[0] - old.r.center[0], dy: now.center[1] - old.r.center[1] } : {};
+      const s = pcShapes({ ...c, ...f }, d);
+      if (s.error) { msg.textContent = s.error; return false; }
+      pushUndo(pg);
+      if (now) clearPieFill(pg, now.center, now.r);
+      pg.objs = PieGen.strip(objsOf(pg), c.id).concat(s.r.objs);
+      pg.labels = PieGen.strip(pg.labels, c.id).concat(s.r.labels);
+      fillPie(pg, s.r.seeds);
+      Object.assign(c, f);
+      selItems = []; float = null; selBox = null; selLabel = null;
+      refreshAll();
+      $('#edStatus').textContent = '圓餅圖已重畫（Ctrl+Z 復原）';
+      return true;
+    }
+    const c = { id: newClockId(), ...f };
+    const s = pcShapes(c);
+    if (s.error) { msg.textContent = s.error; return false; }
+    try { localStorage.setItem(PC_KEY, JSON.stringify({ show: f.show, fill: f.fill })); } catch (e) {}
+    const title = $('#pcPageTitle').value.trim();
+    let pg;
+    if ($('#pcForm').pcWhere.value === 'here') {
+      pg = pages[cur] || addBlankPage();
+      pushUndo(pg);
+      objsOf(pg).push(...s.r.objs); pg.labels.push(...s.r.labels);
+      pcsOf(pg).push(c);
+      if (!pg.title && title) setPageTitle(pg, title);
+      fillPie(pg, s.r.seeds);
+      refreshAll();
+      $('#edStatus').textContent = '已放上圓餅圖（Ctrl+Z 復原）；要搬動請用「選取」工具拉框';
+      return true;
+    }
+    const replaceFirst = onlyEmptyPage();
+    if (replaceFirst) pages.length = 0;
+    const at = replaceFirst ? 0 : cur + 1;
+    pg = {
+      title, titleBrl: title ? titleBraille(title).braille : '', dots: new Uint8Array(W * H), fillMask: new Uint8Array(W * H),
+      objs: s.r.objs, labels: s.r.labels, fills: [], src: null, opts: defaultOpts(), undo: [], pies: [c],
+    };
+    pages.splice(at, 0, pg);
+    fillPie(pg, s.r.seeds);
+    markDirty();
+    selectPage(at);
+    $('#edStatus').textContent = `已產生圓餅圖（第 ${at + 1} 頁）`;
+    return true;
+  }
+
+  function renderPcBox(pg) {
+    const list = pg ? livePcs(pg) : [];
+    $('#pcBox').hidden = !list.length;
+    if (list.length) $('#pcInfo').textContent = '這頁的圓餅圖：' + list.map(c => { const items = PieGen.parseData(c.data).items, p = PieGen.percents(items); return items.map((it, i) => `${it.name} ${p[i]}%`).join('、'); }).join('；');
+  }
+
+  $('#btnPie').onclick = () => openPcDlg('new');
+  $('#btnPcEdit').onclick = () => openPcDlg('edit');
+  $('#pcCancel').onclick = closePcDlg;
+  $('#pcForm').addEventListener('submit', e => { e.preventDefault(); if (generatePies()) closePcDlg(); });
+  $('#pcData').addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey && !e.isComposing) { e.preventDefault(); $('#pcForm').requestSubmit(); } });
+  pcDlg.addEventListener('cancel', e => { e.preventDefault(); closePcDlg(); });
 
   // ── 說明：在頁面上蓋一層顯示 tactile-help.html（不離開這頁，桌面版也不會丟掉正在做的圖） ──
   const helpBox = $('#helpBox'), helpFrame = $('#helpFrame');

@@ -6,7 +6,7 @@
 
 - 每頁兩層：
   - 底圖 `pg.dots`／`pg.fillMask`：PDF、圖片轉出來的點陣、填色、橡皮擦的結果、「轉成點陣」後的圖形。
-  - 物件 `pg.objs`：`{ type: 'line'|'arrow'|'rect'|'ellipse'|'pen', pts, thick, dash }`。line／arrow 是起點、終點；rect／ellipse 是外框兩個對角；pen 是一筆的每一點。
+  - 物件 `pg.objs`：`{ type: 'line'|'arrow'|'rect'|'ellipse'|'pen', pts, thick, dash }`。line／arrow 是起點、終點；rect／ellipse 是外框兩個對角；pen 是一筆的每一點。另可帶 `level`（1～6：灰線，比一般的線低；坐標平面的格線用 3）與 `tag`（時鐘、數線、坐標平面產生的）。
 - `compose()` 先 `withObjs(pg)`（底圖＋物件轉成的點），再蓋標題、標籤，所以畫面、縮圖、匯出都一樣。
 - `objCells(o)` 照控制點算出佔的點，控制點、粗細、紙張沒變就用快取（`_ck`、`_cells`，不可列舉，複製、存檔不會帶到）。
 - 搬移、翻轉、旋轉、縮放都只改 `pts`，重新轉成點，不會失真；粗細照原本。
