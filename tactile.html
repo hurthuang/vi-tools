@@ -105,7 +105,8 @@
   .dd summary::-webkit-details-marker { display: none; }
   .dd.off summary { opacity: .45; cursor: default; }
   .dd .menu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: grid; grid-template-columns: repeat(3, auto); gap: 4px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
-  #xformOps .menu { grid-template-columns: auto; }
+  #xformOps .menu, #modOps .menu { grid-template-columns: auto; }
+  #modOps .menu { left: auto; right: 0; }
   .dd .menu button { white-space: nowrap; text-align: left; }
   kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 12px; background: var(--kbd); }
   /* 時鐘對話框 */
@@ -247,7 +248,7 @@
 
   <!-- 右：頁面與設定 -->
   <aside>
-    <div class="bar" style="margin-bottom:6px"><h2 style="margin:0">③ 頁面</h2><span style="flex:1"></span><button id="btnBlank" title="在目前這頁後面加一張空白頁">＋ 空白頁</button><button id="btnClock" title="輸入時間產生時鐘的觸圖（一個時間一頁）">🕒 時鐘</button><button id="btnNumline" title="輸入範圍與標記產生數線的觸圖">📏 數線</button><button id="btnCoord" title="輸入範圍與點、直線產生坐標平面的觸圖">📐 坐標</button><button id="btnBar" title="輸入項目與數值產生長條圖、折線圖、直方圖的觸圖">📊 統計圖</button><button id="btnPie" title="輸入項目與數值產生圓餅圖的觸圖">🥧 圓餅圖</button></div>
+    <div class="bar" style="margin-bottom:6px"><h2 style="margin:0">③ 頁面</h2><span style="flex:1"></span><button id="btnBlank" title="在目前這頁後面加一張空白頁">＋ 空白頁</button><details id="modOps" class="dd" title="輸入內容自動產生觸圖：時鐘、數線、坐標平面、統計圖、圓餅圖"><summary>🧩 模組 ▾</summary><div class="menu" role="menu" aria-label="模組"><button id="btnClock" role="menuitem" title="輸入時間產生時鐘的觸圖（一個時間一頁）">🕒 時鐘</button><button id="btnNumline" role="menuitem" title="輸入範圍與標記產生數線的觸圖">📏 數線</button><button id="btnCoord" role="menuitem" title="輸入範圍與點、直線產生坐標平面的觸圖">📐 坐標平面</button><button id="btnBar" role="menuitem" title="輸入項目與數值產生長條圖、折線圖、直方圖的觸圖">📊 統計圖</button><button id="btnPie" role="menuitem" title="輸入項目與數值產生圓餅圖的觸圖">🥧 圓餅圖</button></div></details></div>
     <div id="pageList"><div class="muted">還沒有頁面</div></div>
 
     <div id="pageProps" hidden>
@@ -3197,6 +3198,20 @@
     dd.addEventListener('keydown', e => { if (e.key === 'Escape' && dd.open) { e.stopPropagation(); closeMenu(id); } });
   }
   document.addEventListener('pointerdown', e => { for (const dd of document.querySelectorAll('details.dd')) if (!dd.contains(e.target)) dd.open = false; });
+  // 模組選單：打開時焦點到第一項，上下鍵移動；選了先收起、焦點回「模組」，對話框關掉時回到這裡
+  {
+    const dd = $('#modOps'), items = () => [...dd.querySelectorAll('.menu button')];
+    dd.addEventListener('toggle', () => { if (dd.open) items()[0].focus(); });
+    dd.addEventListener('keydown', e => {
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      if (!dd.open) { dd.open = true; return; }
+      const list = items(), i = list.indexOf(document.activeElement), n = list.length;
+      const j = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : e.key === 'ArrowDown' ? (i + 1) % n : (i - 1 + n) % n;
+      list[j].focus();
+    });
+    dd.querySelector('.menu').addEventListener('click', e => { if (e.target.closest('button')) closeMenu('#modOps'); }, true);
+  }
   $('#opFlatten').onclick = () => {
     const pg = pages[cur]; if (!pg) return;
     const objs = selItems.filter(it => !isLabelItem(it)); if (!objs.length) return;
