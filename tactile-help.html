@@ -44,7 +44,7 @@
   <p class="muted">把試題 PDF、Word 或截圖裡的圖，做成 ViewPlus Tiger 點字印表機的觸摸圖（.prn）。這個工具還在測試中，匯出後請先用 Tiger Designer 開啟檢查再印。</p>
   <nav>
     <a href="#flow">基本流程</a><a href="#convert">轉換方式</a><a href="#labels">標籤</a><a href="#edit">修改圖形</a>
-    <a href="#fill">填色與紋理</a><a href="#clock">時鐘</a><a href="#numline">數線</a><a href="#coord">坐標平面</a><a href="#bar">統計圖</a><a href="#pie">圓餅圖</a><a href="#pages">頁面與匯出</a><a href="#keys">快速鍵</a><a href="#exam">會考圖的處理</a>
+    <a href="#fill">填色與紋理</a><a href="#clock">時鐘</a><a href="#numline">數線</a><a href="#coord">坐標平面</a><a href="#geo">幾何圖形</a><a href="#bar">統計圖</a><a href="#pie">圓餅圖</a><a href="#pages">頁面與匯出</a><a href="#keys">快速鍵</a><a href="#exam">會考圖的處理</a>
   </nav>
 
   <section id="flow">
@@ -187,6 +187,31 @@
       <li>選項（會記住）：畫不畫格線、標數字（只標 1：x、y 軸各標一格，預設；只標點的坐標：例如 A(2,3) 就標 x 軸的 2 和 y 軸的 3；每格都標：放不下就每 2、5、10 格，從 0 數起）、數字記號 ⠼、放在新的頁面或目前這一頁、題號從幾號、標題要不要寫上答案（「第1題 A（2，3）、B（負1，4）」）。</li>
       <li><b>改內容</b>：右邊「坐標平面」那一欄按「改內容」，改範圍、標記和選項後照原來的位置重畫（搬過的也照搬過的位置）；<kbd>Ctrl</kbd>+<kbd>Z</kbd> 可以復原。<b>匯出答案清單</b>：時鐘、數線、坐標平面的答案一起存；坐標平面只列點的坐標。</li>
       <li>線條、點、數字都是一般的圖形和標籤，可以再選起來改；刪掉 x 軸的箭頭就不再當作坐標平面。存成編輯檔（.tactile）開回來，設定還記得。</li>
+    </ul>
+  </section>
+
+  <section id="geo">
+    <h2>幾何圖形</h2>
+    <p>輸入點的坐標、連線和記號，就畫出三角形、四邊形、正多邊形、圓這類幾何圖；給會考、段考數學的幾何題用。坐標只決定形狀，不畫坐標軸；整個圖照比例放到紙放得下的最大。</p>
+    <ul>
+      <li>按右邊頁面清單上方的「🧩 模組」，選「🔺 幾何圖形」。內容一行一項；好幾題時中間空一行，一題一頁。按「產生」或 <kbd>Ctrl</kbd>+<kbd>Enter</kbd>。
+        <ul>
+          <li>點：<code>A(0,0)</code>、<code>B(6,0)</code>；可以有負數、小數、分數、根號（<code>C(1,√3)</code>；√ 也可以打「根號」：<code>C(1,根號3)</code>）。全形括號、逗號也可以；角度可以寫 <code>60°</code> 或 <code>60度</code>。</li>
+          <li>連線：<code>A-B-C-A</code>；虛線（輔助線）：<code>虛線 A-D</code>，或 <code>A..D</code>。</li>
+          <li>正多邊形：<code>正六邊形 ABCDEF</code>、<code>正三角形 ABC</code>、<code>正方形 ABCD</code>，底邊水平。前兩點已經有坐標時照那一邊畫（兩個正多邊形共用一邊）。</li>
+          <li>三角形：<code>三角形 ABC</code>（沒有坐標時用預設形狀：A 在上面、底邊 BC 水平）；給邊長 <code>三角形 ABC 3,4,5</code>（AB、BC、CA，底邊一樣是 BC）。</li>
+          <li>等腰三角形：<code>等腰三角形 ABC</code>（AB＝AC，底 BC）、<code>等腰三角形 ABC 5,6</code>（腰 5、底 6）、<code>等腰三角形 ABC 底 AB</code>（換底邊）。頂點在上、底邊水平。</li>
+          <li>給邊長：<code>長方形 ABCD 6,4</code>、<code>平行四邊形 ABCD 6,4,60°</code>。點都有坐標時（算出來的點也算，例如邊上的點）<code>三角形 DEF</code>、<code>四邊形 ABCD</code> 只畫邊。</li>
+          <li>圓：<code>圓 O 3</code>（半徑 3）、<code>圓 O A</code>（經過 A）；第一個圓沒給圓心時放在 (0,0)，第二個圓起要先給圓心坐標（例：<code>P(5,0)</code>）。圓上的點 <code>A 在圓 O 上 60°</code>（從圓心右邊逆時針轉幾度）。</li>
+          <li>邊上的點：<code>D 是 BC 中點</code>；<code>D 在 BC 上 1:2</code>（BD：DC＝1：2），也可以寫清楚哪一段 <code>D 在 BC 上 BD:DC=1:2</code>；給長度 <code>D 在 BC 上 BD=3</code>、<code>E 在 BC 上 BE=3 EC=5</code>（照題目抄，長度會標在邊上）。</li>
+          <li>垂足（高）：<code>D 是 A 到 BC 的垂足</code>，畫出 AD 和直角記號；D 在 BC 的延長線上時，延長的那段畫虛線。垂足剛好是頂點時不用另外取點，寫 <code>直角 ABC</code>。</li>
+          <li>直角記號：<code>直角 ABC</code>（B 是頂點）、<code>直角 B</code>（B 只連兩條線時）。角的弧線：<code>角 ABC</code>，可以加字 <code>角 ABC 60°</code>、<code>角 ABC x</code>。</li>
+          <li>邊長：<code>AB=6</code>、<code>BC=2√3</code>；等長記號：<code>等長 AB CD</code>（第二組「等長」畫兩條短線，依此類推）。</li>
+        </ul>
+      </li>
+      <li>樣式：邊粗 2；頂點（線的端點）不畫點，圓心、單獨的點、在邊上但沒有連線的點畫實心點。點的名字放在頂點外側（線張開的反方向），撞到線或別的字就轉個方向；邊長放在邊的外側，角的字放在角裡面。數字、分數、根號用 Nemeth（<code>2√3</code> 是 ⠼⠆⠜⠒⠻，60° 是 ⠼⠖⠴⠘⠨⠡）。找不到空位的字會放在最接近的地方，狀態列會提醒檢查。</li>
+      <li><b>改內容</b>：右邊「幾何圖形」那一欄按「改內容」，改完照原來的位置重畫（搬過的也照搬過的位置，超出紙張就往裡推）；<kbd>Ctrl</kbd>+<kbd>Z</kbd> 可以復原。</li>
+      <li>邊、點、記號、點字都是一般的圖形和標籤，可以再選起來改；邊、圓、點都刪掉就不再當作幾何圖形。存成編輯檔（.tactile）開回來，內容還記得。</li>
     </ul>
   </section>
 

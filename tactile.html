@@ -110,13 +110,17 @@
   .dd .menu button { white-space: nowrap; text-align: left; }
   kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 12px; background: var(--kbd); }
   /* 時鐘對話框 */
-  #clockDlg, #nlDlg, #cpDlg, #bcDlg, #pcDlg { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); width: min(460px, 94vw); padding: 14px 16px; }
-  #clockDlg::backdrop, #nlDlg::backdrop, #cpDlg::backdrop, #bcDlg::backdrop, #pcDlg::backdrop { background: rgba(0,0,0,.45); }
-  #clockDlg h3, #nlDlg h3, #cpDlg h3, #bcDlg h3, #pcDlg h3 { margin: 0 0 10px; font-size: 16px; }
-  #clockDlg textarea, #nlDlg textarea, #cpDlg textarea, #bcDlg textarea, #pcDlg textarea { width: 100%; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--input); color: var(--text); }
-  #clockDlg fieldset, #nlDlg fieldset, #cpDlg fieldset, #bcDlg fieldset, #pcDlg fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; padding: 4px 10px 6px; }
-  #clockDlg fieldset label, #clockDlg .chk, #nlDlg fieldset label, #nlDlg .chk, #cpDlg fieldset label, #cpDlg .chk, #bcDlg fieldset label, #bcDlg .chk, #pcDlg fieldset label, #pcDlg .chk { display: block; margin: 3px 0; }
-  #clockBox, #nlBox, #cpBox, #bcBox, #pcBox { margin-top: 4px; }
+  #clockDlg, #nlDlg, #cpDlg, #bcDlg, #pcDlg, #gdDlg { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); width: min(460px, 94vw); padding: 14px 16px; }
+  #clockDlg::backdrop, #nlDlg::backdrop, #cpDlg::backdrop, #bcDlg::backdrop, #pcDlg::backdrop, #gdDlg::backdrop { background: rgba(0,0,0,.45); }
+  #clockDlg h3, #nlDlg h3, #cpDlg h3, #bcDlg h3, #pcDlg h3, #gdDlg h3 { margin: 0 0 10px; font-size: 16px; }
+  #clockDlg textarea, #nlDlg textarea, #cpDlg textarea, #bcDlg textarea, #pcDlg textarea, #gdDlg textarea { width: 100%; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--input); color: var(--text); }
+  #clockDlg fieldset, #nlDlg fieldset, #cpDlg fieldset, #bcDlg fieldset, #pcDlg fieldset, #gdDlg fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; padding: 4px 10px 6px; }
+  #clockDlg fieldset label, #clockDlg .chk, #nlDlg fieldset label, #nlDlg .chk, #cpDlg fieldset label, #cpDlg .chk, #bcDlg fieldset label, #bcDlg .chk, #pcDlg fieldset label, #pcDlg .chk, #gdDlg fieldset label, #gdDlg .chk { display: block; margin: 3px 0; }
+  #gdDlg { width: min(580px, 94vw); }
+  #gdDlg textarea { font-family: Consolas, "Courier New", monospace; }
+  #gdHelp ul { margin: 4px 0 8px; padding-left: 20px; }
+  #gdHelp li { margin: 2px 0; }
+  #clockBox, #nlBox, #cpBox, #gdBox, #bcBox, #pcBox { margin-top: 4px; }
   #nlDlg .nl-range input, #cpDlg .nl-range input, #bcDlg .nl-range input { width: 64px; margin-right: 8px; }
 </style>
 </head>
@@ -248,7 +252,7 @@
 
   <!-- 右：頁面與設定 -->
   <aside>
-    <div class="bar" style="margin-bottom:6px"><h2 style="margin:0">③ 頁面</h2><span style="flex:1"></span><button id="btnBlank" title="在目前這頁後面加一張空白頁">＋ 空白頁</button><details id="modOps" class="dd" title="輸入內容自動產生觸圖：時鐘、數線、坐標平面、統計圖、圓餅圖"><summary>🧩 模組 ▾</summary><div class="menu" role="menu" aria-label="模組"><button id="btnClock" role="menuitem" title="輸入時間產生時鐘的觸圖（一個時間一頁）">🕒 時鐘</button><button id="btnNumline" role="menuitem" title="輸入範圍與標記產生數線的觸圖">📏 數線</button><button id="btnCoord" role="menuitem" title="輸入範圍與點、直線產生坐標平面的觸圖">📐 坐標平面</button><button id="btnBar" role="menuitem" title="輸入項目與數值產生長條圖、折線圖、直方圖的觸圖">📊 統計圖</button><button id="btnPie" role="menuitem" title="輸入項目與數值產生圓餅圖的觸圖">🥧 圓餅圖</button></div></details></div>
+    <div class="bar" style="margin-bottom:6px"><h2 style="margin:0">③ 頁面</h2><span style="flex:1"></span><button id="btnBlank" title="在目前這頁後面加一張空白頁">＋ 空白頁</button><details id="modOps" class="dd" title="輸入內容自動產生觸圖：時鐘、數線、坐標平面、幾何圖形、統計圖、圓餅圖"><summary>🧩 模組 ▾</summary><div class="menu" role="menu" aria-label="模組"><button id="btnClock" role="menuitem" title="輸入時間產生時鐘的觸圖（一個時間一頁）">🕒 時鐘</button><button id="btnNumline" role="menuitem" title="輸入範圍與標記產生數線的觸圖">📏 數線</button><button id="btnCoord" role="menuitem" title="輸入範圍與點、直線產生坐標平面的觸圖">📐 坐標平面</button><button id="btnGeo" role="menuitem" title="輸入點、連線、圖形產生幾何圖形的觸圖（三角形、四邊形、正多邊形、圓）">🔺 幾何圖形</button><button id="btnBar" role="menuitem" title="輸入項目與數值產生長條圖、折線圖、直方圖的觸圖">📊 統計圖</button><button id="btnPie" role="menuitem" title="輸入項目與數值產生圓餅圖的觸圖">🥧 圓餅圖</button></div></details></div>
     <div id="pageList"><div class="muted">還沒有頁面</div></div>
 
     <div id="pageProps" hidden>
@@ -281,6 +285,11 @@
         <h3>統計圖</h3>
         <div id="bcInfo"></div>
         <div class="bar"><button id="btnBcEdit" title="改這個統計圖的資料與選項，照原來的位置重畫（可以復原）">改內容</button></div>
+      </div>
+      <div id="gdBox" hidden>
+        <h3>幾何圖形</h3>
+        <div id="gdInfo"></div>
+        <div class="bar"><button id="btnGdEdit" title="改這個幾何圖形的內容，照原來的位置重畫（可以復原）">改內容</button></div>
       </div>
       <div id="cpBox" hidden>
         <h3>坐標平面</h3>
@@ -347,6 +356,46 @@
       <span style="flex:1"></span>
       <button type="button" id="ckCancel">取消</button>
       <button type="submit" id="ckOk" class="primary">產生</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="gdDlg" aria-labelledby="gdTitleH">
+  <form id="gdForm" method="dialog">
+    <h3 id="gdTitleH">🔺 幾何圖形</h3>
+    <label for="gdText" id="gdTextLabel">內容（一行一項；好幾題時空一行隔開，一題一頁）</label>
+    <textarea id="gdText" rows="8" spellcheck="false" aria-describedby="gdHint"></textarea>
+    <p id="gdHint" class="muted" style="margin:2px 0 4px">例：第一行 A(0,0) B(6,0) C(2,4)，第二行 A-B-C-A。坐標只決定形狀，圖會照比例放到最大。頂點不畫點；圓心、單獨的點、邊上沒連線的點才畫點。Ctrl+Enter 產生。</p>
+    <details id="gdHelp"><summary>所有寫法</summary>
+      <ul>
+        <li>點：A(0,0)、B(6,0)；可以有負數、小數、分數、根號（C(1,√3)，√ 也可以打「根號」：C(1,根號3)）</li>
+        <li>連線：A-B-C-A；虛線（輔助線）：虛線 A-D，或 A..D</li>
+        <li>正多邊形：正六邊形 ABCDEF、正三角形 ABC、正方形 ABCD（前兩點有坐標就照那一邊畫，後面可寫邊長）</li>
+        <li>三角形 ABC（預設形狀，A 在上、底邊 BC）；三角形 ABC 3,4,5（AB、BC、CA 的長）</li>
+        <li>等腰三角形 ABC（AB＝AC，底 BC）；等腰三角形 ABC 5,6（腰 5、底 6）；等腰三角形 ABC 底 AB</li>
+        <li>長方形 ABCD 6,4；平行四邊形 ABCD 6,4,60°（角度也可以寫 60度）</li>
+        <li>點都有坐標（含算出來的點）時：三角形 DEF、四邊形 ABCD、多邊形 ABCDE 只畫邊</li>
+        <li>圓：圓 O 3（半徑 3）、圓 O A（經過 A）；第二個圓起要先給圓心坐標；圓上的點：A 在圓 O 上 60°（從右邊逆時針轉的角度）</li>
+        <li>邊上的點：D 是 BC 中點；D 在 BC 上 1:2，或寫清楚哪段：D 在 BC 上 BD:DC=1:2；給長度：D 在 BC 上 BD=3（也可以 BD=3 DC=5），長度會標上去</li>
+        <li>垂足（高）：D 是 A 到 BC 的垂足（畫 AD 和直角記號；D 在 BC 外時延長線畫虛線）</li>
+        <li>直角記號：直角 ABC（B 是頂點）、直角 B（B 只連兩條線時）</li>
+        <li>角的弧線：角 ABC，可以加字：角 ABC 60°、角 ABC 60度、角 ABC x</li>
+        <li>邊長：AB=6、BC=2√3、CD=x</li>
+        <li>等長記號：等長 AB CD（第二個「等長」畫兩條短線，依此類推）</li>
+      </ul>
+    </details>
+    <div id="gdNewOpts">
+      <fieldset><legend>放在</legend>
+        <label><input type="radio" name="gdWhere" value="new" checked> 新的頁面（一題一頁，插在目前這頁後面）</label>
+        <label><input type="radio" name="gdWhere" value="here"> 目前這一頁（只能一題）</label>
+      </fieldset>
+      <div class="field"><label for="gdStart">題號從</label><input id="gdStart" type="number" min="1" step="1" value="1" style="width:80px"></div>
+    </div>
+    <p id="gdMsg" class="warn" role="alert" style="min-height:1.2em;margin:6px 0"></p>
+    <div class="bar">
+      <span style="flex:1"></span>
+      <button type="button" id="gdCancel">取消</button>
+      <button type="submit" id="gdOk" class="primary">產生</button>
     </div>
   </form>
 </dialog>
@@ -501,6 +550,7 @@
 <script src="coord-gen.js"></script>
 <script src="barchart-gen.js"></script>
 <script src="piechart-gen.js"></script>
+<script src="geo-gen.js"></script>
 <script>
 (function () {
   'use strict';
@@ -1992,6 +2042,7 @@
       if (pg.clocks && pg.clocks.length) p.clocks = pg.clocks.map(c => ({ ...c }));
       if (pg.numlines && pg.numlines.length) p.numlines = pg.numlines.map(c => ({ ...c }));
       if (pg.coords && pg.coords.length) p.coords = pg.coords.map(c => ({ ...c }));
+      if (pg.geos && pg.geos.length) p.geos = pg.geos.map(c => ({ ...c }));
       if (pg.bars && pg.bars.length) p.bars = pg.bars.map(c => ({ ...c }));
       if (pg.pies && pg.pies.length) p.pies = pg.pies.map(c => ({ ...c }));
       const src = noPdfSrc && pg.src && pg.src.doc.kind === 'pdf' ? null : await packSrc(pg);
@@ -2149,6 +2200,7 @@
         clocks: (p.clocks || []).map(c => ({ ...c })),
         numlines: (p.numlines || []).map(c => ({ ...c })),
         coords: (p.coords || []).map(c => ({ ...c })),
+        geos: (p.geos || []).map(c => ({ ...c })),
         bars: (p.bars || []).map(c => ({ ...c })),
         pies: (p.pies || []).map(c => ({ ...c })),
       };
@@ -2276,6 +2328,7 @@
     renderClockBox(pg);
     renderNlBox(pg);
     renderCpBox(pg);
+    renderGdBox(pg);
     renderBcBox(pg);
     renderPcBox(pg);
     showTitleWarn(pg);
@@ -2395,7 +2448,7 @@
 
   // ── 復原 ───────────────────────────────────────────
   const snapshot = (pg, dots = pg.dots && pg.dots.slice(), fillMask = pg.fillMask && pg.fillMask.slice()) =>
-    ({ dots, labels: pg.labels.map(l => ({ ...l, _row: undefined })), objs: objsOf(pg).map(cloneObj), src: pg.src, fig: pg.fig, fills: (pg.fills || []).map(f => ({ ...f })), fillMask, clocks: (pg.clocks || []).map(c => ({ ...c })), numlines: (pg.numlines || []).map(c => ({ ...c })), coords: (pg.coords || []).map(c => ({ ...c })), bars: (pg.bars || []).map(c => ({ ...c })), pies: (pg.pies || []).map(c => ({ ...c })) });
+    ({ dots, labels: pg.labels.map(l => ({ ...l, _row: undefined })), objs: objsOf(pg).map(cloneObj), src: pg.src, fig: pg.fig, fills: (pg.fills || []).map(f => ({ ...f })), fillMask, clocks: (pg.clocks || []).map(c => ({ ...c })), numlines: (pg.numlines || []).map(c => ({ ...c })), coords: (pg.coords || []).map(c => ({ ...c })), geos: (pg.geos || []).map(c => ({ ...c })), bars: (pg.bars || []).map(c => ({ ...c })), pies: (pg.pies || []).map(c => ({ ...c })) });
   function pushUndo(pg, snap = snapshot(pg)) {
     pg.undo.push(snap);
     if (pg.undo.length > 60) pg.undo.shift();
@@ -2404,7 +2457,7 @@
   function undo() {
     const pg = pages[cur]; if (!pg || !pg.undo.length) return;
     const s = pg.undo.pop();
-    pg.dots = s.dots; pg.labels = s.labels; pg.objs = s.objs || []; pg.src = s.src; pg.fig = s.fig; pg.fills = s.fills; pg.fillMask = s.fillMask; pg.clocks = s.clocks || []; pg.numlines = s.numlines || []; pg.coords = s.coords || []; pg.bars = s.bars || []; pg.pies = s.pies || []; selLabel = null;
+    pg.dots = s.dots; pg.labels = s.labels; pg.objs = s.objs || []; pg.src = s.src; pg.fig = s.fig; pg.fills = s.fills; pg.fillMask = s.fillMask; pg.clocks = s.clocks || []; pg.numlines = s.numlines || []; pg.coords = s.coords || []; pg.geos = s.geos || []; pg.bars = s.bars || []; pg.pies = s.pies || []; selLabel = null;
     if (s.title !== undefined) { pg.title = s.title; pg.titleBrl = s.titleBrl; }   // 時鐘改時間、數線改內容時標題跟著改過
     float = null; selBox = null; selItems = [];
     refreshAll();
@@ -4133,6 +4186,129 @@
   $('#pcForm').addEventListener('submit', e => { e.preventDefault(); if (generatePies()) closePcDlg(); });
   $('#pcData').addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey && !e.isComposing) { e.preventDefault(); $('#pcForm').requestSubmit(); } });
   pcDlg.addEventListener('cancel', e => { e.preventDefault(); closePcDlg(); });
+
+  // ── 幾何圖形：輸入點、連線、圖形產生幾何圖形（geo-gen.js；docs/notes/tactile-geo.md） ──
+  //   pg.geos = [{ id, src }]（src 是輸入的文字）；物件、標籤帶 tag「gd:<id>:…」；邊、圓、點都刪掉了就不算
+  //   改內容：新的圖放在舊的圖現在的中心（搬過的照搬過的位置），超出紙張就往裡推
+  const gdDlg = $('#gdDlg');
+  const gdsOf = pg => pg.geos || (pg.geos = []);
+  const liveGds = pg => gdsOf(pg).filter(c => GeoGen.locate(objsOf(pg), c.id));
+  let gdMode = 'new', gdOpener = null, gdTargetId = null;
+
+  function gdShapes(src, id, d = {}) {
+    const p = GeoGen.parse(src);
+    if (p.error) return { error: p.error };
+    const r = GeoGen.build({ id, area: AREA, model: p.model, dx: d.dx, dy: d.dy }, clockBrl);
+    return r.error ? { error: r.error } : { r, model: p.model };
+  }
+  const gdCrowdWarn = n => n ? `；有 ${n} 個點字標籤找不到空位，放在最接近的地方，請檢查` : '';
+
+  function openGdDlg(mode) {
+    gdMode = mode; gdOpener = document.activeElement;
+    const pg = pages[cur], target = mode === 'edit' ? gdTarget(pg) : null;
+    if (mode === 'edit' && !target) return;
+    gdTargetId = target ? target.id : null;
+    $('#gdTitleH').textContent = mode === 'edit' ? '🔺 改幾何圖形' : '🔺 幾何圖形';
+    $('#gdTextLabel').textContent = mode === 'edit' ? '內容（一行一項）' : '內容（一行一項；好幾題時空一行隔開，一題一頁）';
+    $('#gdNewOpts').hidden = mode === 'edit';
+    $('#gdOk').textContent = mode === 'edit' ? '重畫' : '產生';
+    $('#gdMsg').textContent = '';
+    if (mode === 'edit') $('#gdText').value = target.src;
+    else { $('#gdForm').gdWhere.value = 'new'; $('#gdStart').value = nextQuestionNo(); }
+    gdDlg.showModal();
+    $('#gdText').focus();
+  }
+  function closeGdDlg() {
+    gdDlg.close();
+    if (gdOpener && document.contains(gdOpener)) gdOpener.focus();
+  }
+  function gdTarget(pg) {
+    const list = pg ? liveGds(pg) : [];
+    if (!list.length) { $('#edStatus').textContent = '這頁沒有幾何圖形'; return null; }
+    const ids = new Set(selItems.map(it => GeoGen.figOf(it)).filter(Boolean));
+    return list.find(c => ids.has(c.id)) || list[0];
+  }
+
+  function generateGeos() {
+    const msg = $('#gdMsg'), text = $('#gdText').value;
+    const ctr = b => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+    if (gdMode === 'edit') {
+      const pg = pages[cur], c = liveGds(pg).find(x => x.id === gdTargetId);
+      if (!c) { msg.textContent = '找不到這個幾何圖形'; return false; }
+      const src = text.split(/\r?\n/).filter(s => s.trim()).join('\n');
+      if (!src) { msg.textContent = '請寫內容'; return false; }
+      const s0 = gdShapes(src, c.id);
+      if (s0.error) { msg.textContent = s0.error; return false; }
+      // 新的圖放在舊的圖現在的中心（舊的圖沒搬過時兩個都在紙的正中間）
+      const now = GeoGen.locate(objsOf(pg), c.id), old = gdShapes(c.src, c.id), b0 = s0.r.box;
+      let dx = 0, dy = 0;
+      if (now && old.r) { dx = ctr(now)[0] - ctr(old.r.box)[0]; dy = ctr(now)[1] - ctr(old.r.box)[1]; }
+      dx = Math.max(AREA.x - b0[0], Math.min(AREA.x + AREA.w - 1 - b0[2], dx));
+      dy = Math.max(AREA.y - b0[1], Math.min(AREA.y + AREA.h - 1 - b0[3], dy));
+      const s = dx || dy ? gdShapes(src, c.id, { dx, dy }) : s0;
+      if (s.error) { msg.textContent = s.error; return false; }
+      pushUndo(pg);
+      pg.objs = GeoGen.strip(objsOf(pg), c.id).concat(s.r.objs);
+      pg.labels = GeoGen.strip(pg.labels, c.id).concat(s.r.labels);
+      c.src = src;
+      selItems = []; float = null; selBox = null; selLabel = null;
+      refreshAll();
+      $('#edStatus').textContent = '幾何圖形已重畫（Ctrl+Z 復原）' + gdCrowdWarn(s.r.crowded);
+      return true;
+    }
+
+    const figs = GeoGen.splitFigures(text);
+    if (!figs.length) { msg.textContent = '請寫內容（例：A(0,0) B(6,0) C(2,4)，換行寫 A-B-C-A）'; return false; }
+    const where = $('#gdForm').gdWhere.value;
+    if (where === 'here' && figs.length > 1) { msg.textContent = '放進目前這一頁一次只能一題（中間不要空行）；要一次做很多題請選「新的頁面」'; return false; }
+    let no = Math.max(1, Math.floor(+$('#gdStart').value) || 1);
+    const built = [];
+    for (const [k, src] of figs.entries()) {
+      const c = { id: newClockId(), src };
+      const s = gdShapes(src, c.id);
+      if (s.error) { msg.textContent = (figs.length > 1 ? `第 ${k + 1} 題：` : '') + s.error; return false; }
+      built.push({ c, s, title: `第${no++}題` });
+    }
+    const warn = gdCrowdWarn(built.reduce((a, x) => a + x.s.r.crowded, 0));
+
+    if (where === 'here') {
+      const pg = pages[cur] || addBlankPage(), b = built[0];
+      pushUndo(pg);
+      objsOf(pg).push(...b.s.r.objs); pg.labels.push(...b.s.r.labels);
+      gdsOf(pg).push(b.c);
+      if (!pg.title) setPageTitle(pg, b.title);
+      refreshAll();
+      $('#edStatus').textContent = '已放上幾何圖形（Ctrl+Z 復原）；要搬動請用「選取」工具拉框' + warn;
+      return true;
+    }
+    const replaceFirst = onlyEmptyPage();
+    if (replaceFirst) pages.length = 0;
+    let at = replaceFirst ? 0 : cur + 1;
+    const first = at;
+    for (const b of built) {
+      pages.splice(at++, 0, {
+        title: b.title, titleBrl: titleBraille(b.title).braille, dots: new Uint8Array(W * H), fillMask: new Uint8Array(W * H),
+        objs: b.s.r.objs, labels: b.s.r.labels, fills: [], src: null, opts: defaultOpts(), undo: [], geos: [b.c],
+      });
+    }
+    markDirty();
+    selectPage(first);
+    $('#edStatus').textContent = `已產生 ${built.length} 頁幾何圖形（第 ${first + 1}～${at} 頁）` + warn;
+    return true;
+  }
+
+  function renderGdBox(pg) {
+    const list = pg ? liveGds(pg) : [];
+    $('#gdBox').hidden = !list.length;
+    if (list.length) $('#gdInfo').textContent = '這頁的幾何圖形：' + list.map(c => { const p = GeoGen.parse(c.src); return p.model ? '點 ' + GeoGen.summary(p.model) : '（內容有錯）'; }).join('；');
+  }
+
+  $('#btnGeo').onclick = () => openGdDlg('new');
+  $('#btnGdEdit').onclick = () => openGdDlg('edit');
+  $('#gdCancel').onclick = closeGdDlg;
+  $('#gdForm').addEventListener('submit', e => { e.preventDefault(); if (generateGeos()) closeGdDlg(); });
+  $('#gdText').addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey && !e.isComposing) { e.preventDefault(); $('#gdForm').requestSubmit(); } });
+  gdDlg.addEventListener('cancel', e => { e.preventDefault(); closeGdDlg(); });
 
   // ── 說明：在頁面上蓋一層顯示 tactile-help.html（不離開這頁，桌面版也不會丟掉正在做的圖） ──
   const helpBox = $('#helpBox'), helpFrame = $('#helpFrame');
