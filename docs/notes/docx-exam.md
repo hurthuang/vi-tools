@@ -43,6 +43,27 @@
 內容相同，差別只有符號字型的 √（Word 純文字是私用區字元，這邊目前不輸出）、頁首頁尾的抬頭與頁碼（不讀，本來就不要）。
 題號、①、EQ 注音的國字都對得上。
 
+## Word 數學式（OMML → LaTeX，2026-12-19）
+- 原本 `docxParagraphText` 不認得 `<m:oMath>`，數學式裡的字照順序接成一串（½ 變「12」、x² 變「x2」）
+- `omml-tex.js`（`window.vitoolsOmmlTex.toTex(el)`，跟 `mathml-omml.js` 反方向）：只在 `{ math: true }`（版面整理開 Word、Word＋PDF）時用，寫成 `\( \)`，接版面整理原本的算式流程；文字轉點字、朗讀與音檔開 Word 照舊只取字
+- 寫法照版面整理其他地方：線段 `\overline`、弧 `\overset{\frown}`、射線 `\overrightarrow`、直線 `\overleftrightarrow`、向量 ⇀ `\overset{\rightharpoonup}`、撇號 `A'`（Word 存檔後是 `'`）、聯立 `cases`（矩陣或 Word 自己打的方程式陣列 eqArr）、`\binom`；括號 `( ) [ ] | |` 照原樣寫，大括號只有一邊才用 `\left \right`；∣ 寫成 `|`（`\mid` 會讓後面的等號少一個空方）；直立的字母 `\sin`／`\mathrm{cm}`；中文、一般文字 `\text{}`
+- 檢查（scratchpad 的 omml_rt.mjs＋compare_rt.py，MathCAT Nemeth 點字）：
+  - vtdoc-docx 那 10 份題目檔開回來 765 個算式，跟原本 757 相同；不同的 8 個：`\colon` 變 `:`（Word 只存字元）、`A^{^{\prime}}` 變 `A'`（開中繼檔本來就會這樣改）、`\mid … \mid=` 等號前多了空方（變對）、辨識錯的表格
+  - 同 10 份經 Word 另存（778 個）跟 Word 自己的 OMML2MML 比 767 相同；不同的是撇號（Word 的念成 apostrophe ⠸⠄，這邊是 prime ⠄）、粗體數字、辨識錯的
+  - Word 用 LaTeX 輸入建的 31 個（分數、根號、三次方根、sin²、lim、∑、∫、聯立、矩陣、絕對值、二項式、線段、射線、直線、向量、弧、角度、全等、區間、集合）29 個相同，另 2 個是撇號、區間逗號後的空方（跟原本 LaTeX 的一樣）
+  - 版面整理真的開檔（`vitoolsVtdocBuild.fromFiles`）：數學式都變成算式，`omml-tex.js` 跟 shared.js 一起在用到時載入
+
+## MathType（2026-12-20）
+- Word 檔裡的 MathType 是 OLE 物件（`<o:OLEObject ProgID="Equation.DSMT4" r:id=…>`，`word/embeddings/oleObject*.bin`）；原本整個讀不到（學測、大考考古題幾乎都是 MathType）
+- `mathtype.js`（`window.vitoolsMathType`）：NVDA-mathTypeReader 的 mtconv（cfb.py 讀 OLE 複合文件、mtef.py 讀 MTEF 5、tomathml.py 轉 MathML）改寫成 JavaScript；LaTeX 走 `mathml-omml.js` → `omml-tex.js`，跟 Word 方程式同一套寫法
+- `vtdoc-build.js` 開 Word 時先用 `texMap(zip, xml)` 把所有 MathType 物件轉好（r:id → LaTeX），傳給 `docxXmlToText` 的 `{ ole }`；shared.js 走到 `OLEObject` 時寫 `\( \)`。沒有 MathType 的檔不載入 mathtype.js；轉不成的物件照舊沒有字（console 有警告）
+- 只認得 MTEF 5（MathType 5 以後，`Equation.DSMT4`）；舊的「方程式 3.0」（`Equation.3`，MTEF 3）還沒做
+- omml-tex.js 為 MathType 加的：單獨的組合字元 U+20D1（MathType 的向量 ⇀）寫成 `\rightharpoonup`；一般文字字體裡只有數字、運算符號的（MathType 用文字字體打的「= 」「4」）當算式，等號前後的空方才對
+- 檢查（scratchpad 的 mt_port_check.py／.cjs、mt_tex.mjs、mt_compare.py）：
+  - 115 學測數學 A、107 瑞豐段考、109 明華段考共 312 個 MathType 物件：JS 版跟 Python 版的 MathML 一字不差（312/312）
+  - 跟 MathType 這條路（mtconv 的 MathML）比 MathCAT Nemeth：301/312 相同；不同的 11 個都是這邊比較對（向量 9 個：MathType 那條路點字裡留著 ⃑；等號用文字字體打的 2 個：等號前後沒有空方）
+  - 版面整理真的開檔：學測數學 A 算式 5 → 203、107 段考 0 → 106、109 明華 191 → 199；Word 方程式那三組回歸數字不變
+
 ## 還沒做
 - 符號字型（`w:sym`，Wingdings 的 √ 等）
 - 圖片位置標記、.doc 提示

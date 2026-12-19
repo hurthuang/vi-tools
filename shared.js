@@ -357,6 +357,7 @@ function fixWordPlainText(text) {
 // EQ 欄位碼 → 文字：\o 疊字（注音取國字、○ 疊數字取圈號）、\s 上下標、\f 分數、\r 根號，其餘取內容
 //   wordEqMath（docxXmlToText 的 { math: true }，版面整理用）：\f 分數、\x\to 上橫線（線段）寫成 LaTeX \( \)
 let wordEqMath = false;
+let wordOle = null;   // MathType 物件 r:id → LaTeX（docxXmlToText 的 { ole }，vtdoc-build.js 用 mathtype.js 先轉好）
 function evalWordEq(instr) {
     let tex = false;
     const s = instr.replace(/^\s*eq\b/i, '').replace(/\\\*\s*("[^"]*"|\S+)/g, '');
@@ -609,6 +610,14 @@ function docxParagraphText(p) {
         lastScript = { op, end: out.length };
         return true;
     }
+    // 算式寫成 \( \)；老師把「(」打在算式外面（「(」＋「½)²」）時收進來
+    function emitMath(tex) {
+        if (!tex) return;
+        const open = typeof vitoolsOmmlTex !== 'undefined' && vitoolsOmmlTex.parenDepth(tex) < 0 && /[(（]\s*$/.exec(out);
+        if (open && !fields.length) { out = out.slice(0, open.index); emit('\u0003(' + tex + '\u0004'); }
+        else emit('\u0003' + tex + '\u0004');
+        lastScript = null;
+    }
     function walk(node) {
         for (const el of node.childNodes) {
             if (el.nodeType !== 1) continue;
@@ -618,6 +627,15 @@ function docxParagraphText(p) {
                 case 'tab':       emit('\t'); break;
                 case 'br': case 'cr': emit('\n'); break;   // 段落內換行（勾選題、選項常這樣分行）
                 case 'rt':        break;   // 注音標示上面的注音
+                case 'oMath':     // Word 數學式（版面整理才轉，omml-tex.js）：寫成 LaTeX \( \)；其他工具照舊只取字
+                    if (wordEqMath && typeof vitoolsOmmlTex !== 'undefined') { let tex = null; try { tex = vitoolsOmmlTex.toTex(el); } catch (e) { console.warn('Word 數學式轉不成 LaTeX', e); } if (tex === null) walk(el); else emitMath(tex); }
+                    else walk(el);
+                    break;
+                case 'OLEObject': {   // MathType 物件（版面整理才有 wordOle）
+                    const id = el.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+                    if (wordEqMath && wordOle && id && wordOle[id]) emitMath(wordOle[id]);
+                    break;
+                }
                 case 'pPr': case 'rPr': case 'Fallback': break;
                 case 'instrText': if (fields.length) fields[fields.length - 1].instr += el.textContent; break;
                 case 'fldChar': {
@@ -649,8 +667,9 @@ function docxParagraphText(p) {
 
 function docxXmlToText(documentXml, numberingXml, stylesXml, opt) {
     wordEqMath = !!(opt && opt.math);
+    wordOle = opt && opt.ole || null;
     try { return docxXmlToTextRun(documentXml, numberingXml, stylesXml).replace(/\u0003/g, '\\(').replace(/\u0004/g, '\\)'); }
-    finally { wordEqMath = false; }
+    finally { wordEqMath = false; wordOle = null; }
 }
 function docxXmlToTextRun(documentXml, numberingXml, stylesXml) {
     const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';

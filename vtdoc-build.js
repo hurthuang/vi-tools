@@ -971,13 +971,24 @@
   const normKey = s => String(s).replace(/\\\(|\\\)/g, '').replace(/\\[a-zA-Z]+/g, '').replace(/[{}]/g, '')
     .replace(/[Ａ-Ｚａ-ｚ０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
     .replace(/[^\u3400-\u9fffA-Za-z0-9]/g, '').toLowerCase();
+  // Word 檔裡的 MathType 物件先轉成 LaTeX（mathtype.js）；沒有就不載入
+  async function mathTypeMap(zip, xml) {
+    if (!/ProgID="Equation\.DSMT/.test(xml)) return null;
+    if (!window.vitoolsOmml) await load('mathml-omml.js');
+    if (!window.vitoolsMathType) await load('mathtype.js');
+    const r = await vitoolsMathType.texMap(zip, xml);
+    if (r.failed.length) console.warn('MathType 轉不成', r.failed);
+    return r.map;
+  }
   async function fromDocxPdf(docxFile, pdfFile, progress) {
     progress('讀 Word 檔');
     if (typeof window.docxXmlToText !== 'function') await load('shared.js');
+    if (!window.vitoolsOmmlTex) await load('omml-tex.js');
     if (!window.JSZip) await load(JSZIP);
     const zip = await JSZip.loadAsync(await docxFile.arrayBuffer());
     const read = async n => { const f = zip.file(n); return f ? f.async('string') : ''; };
-    const text = docxXmlToText(await read('word/document.xml'), await read('word/numbering.xml'), await read('word/styles.xml'), { math: true });
+    const dx = await read('word/document.xml');
+    const text = docxXmlToText(dx, await read('word/numbering.xml'), await read('word/styles.xml'), { math: true, ole: await mathTypeMap(zip, dx) });
     const paras = [];
     String(text).replace(/\r\n?/g, '\n').split('\n').forEach(l => {
       const t = l.replace(/\s+/g, ' ').trim();
@@ -1146,12 +1157,13 @@
   }
   async function fromDocx(file) {
     if (typeof window.docxXmlToText !== 'function') await load('shared.js');
+    if (!window.vitoolsOmmlTex) await load('omml-tex.js');
     if (!window.JSZip) await load(JSZIP);
     const zip = await JSZip.loadAsync(await file.arrayBuffer());
     const read = async n => { const f = zip.file(n); return f ? f.async('string') : ''; };
     const xml = await read('word/document.xml');
     if (!xml) throw new Error('找不到 word/document.xml，不是 Word 檔？');
-    return fromText(docxXmlToText(xml, await read('word/numbering.xml'), await read('word/styles.xml'), { math: true }), file.name, 'Word 檔');
+    return fromText(docxXmlToText(xml, await read('word/numbering.xml'), await read('word/styles.xml'), { math: true, ole: await mathTypeMap(zip, xml) }), file.name, 'Word 檔');
   }
 
   function kind(f) {
