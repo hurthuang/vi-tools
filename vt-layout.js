@@ -1856,6 +1856,27 @@
   }
   function baseName() { return fname.replace(/\.vtdoc\.html?$/i, '').replace(/\.html?$/i, ''); }
   function saveTxt() { if (V) { download(baseName() + '.txt', plainText(), 'text/plain;charset=utf-8'); status('已存成 ' + baseName() + '.txt'); } }
+  // 題目檔（Word）：算式寫成 Word 數學式、整份唯讀（vtdoc-docx.js）；還沒有 MathML 的算式用 MathJax 轉（不改中繼檔）
+  async function saveDocx() {
+    if (!V || !window.vitoolsVtdocDocx) return;
+    endEdit();
+    status('正在產生題目檔…');
+    try {
+      const texToMml = window.MathJax && MathJax.tex2mml ? tex => MathJax.tex2mml(tex, { display: false }) : null;
+      const r = await vitoolsVtdocDocx.build(V, { texToMml });
+      const name = baseName() + '_題目.docx';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(r.blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      const s = r.stats;
+      let msg = '已存成 ' + name + '（題目 ' + s.questions + ' 題、算式 ' + s.math + ' 個' + (s.tables ? '、表格 ' + s.tables + ' 個' : '') + '）';
+      if (s.failed.length) msg += '；' + s.failed.length + ' 個算式轉不成 Word 數學式，照 LaTeX 原樣放：' + s.failed.slice(0, 3).join('、') + (s.failed.length > 3 ? '…' : '');
+      status(msg);
+    } catch (e) {
+      status('題目檔產生失敗：' + e.message);
+    }
+  }
   function copyText() {
     if (!V) return;
     navigator.clipboard.writeText(plainText()).then(() => status('全部文字已複製到剪貼簿'), () => status('複製失敗，請改用「存成 .txt」'));
@@ -2415,6 +2436,7 @@
     initOutMenu();
     document.querySelectorAll('input[name="ly-mode"]').forEach(r => r.addEventListener('change', showMode));
     $('ly-txt').addEventListener('click', saveTxt);
+    $('ly-docx').addEventListener('click', saveDocx);
     $('ly-copy').addEventListener('click', copyText);
     $('ly-send').addEventListener('click', sendP2a);
     ['ly-hrow', 'ly-hcol'].forEach(id => $(id).addEventListener('change', e => {
