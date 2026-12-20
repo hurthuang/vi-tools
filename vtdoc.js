@@ -536,12 +536,15 @@
 
   // 規格第 4 節：看得到的內容＝純文字；大題前後、每題前面空一行（跟辨識套件的 試卷.txt 一樣）
   //   opt.scores：'block'＝確認過的譜例輸出 🎼 樂譜區塊（文字轉點字用）；預設一律「［譜例］」（朗讀、版面整理）
+  //   opt.tables：'rows'／'cols'＝輸出方式「保留表格」的表格改寫成條列文字（以列／以欄為軸，html-table.js；文字轉點字用）。
+  //     這些行不綁元素、標 fixed 與 tbl（表格元素），存回（applyText）時不寫回，表格要到版面整理改
   //   opt.audio：音檔版（給低視力學生聽，手上有紙本）。{ fig, drop, secdrop } 是預設念法（沒給就用 AUDIO_DEFAULT）：
   //     常用詞句念 data-pa；「請參閱附圖」換成這一題附圖的念法（附圖的 data-audio，沒設定用 fig；空字串＝拿掉）；
   //     題目裡沒寫「請參閱附圖」的附圖，在附圖的位置念一句（一題一次）；刪掉的題目念題號＋drop、刪掉的大題念 secdrop
   const AUDIO_DEFAULT = { fig: '請參閱紙本試卷', drop: '此題請參閱紙本試卷', secdrop: '此大題請參閱紙本試卷' };
   function toText(v, opt) {
     const blocks = !!(opt && opt.scores === 'block');
+    const tblAxis = opt && (opt.tables === 'rows' || opt.tables === 'cols') && window.vitoolsHtmlTable ? opt.tables : null;
     const au = opt && opt.audio ? Object.assign({}, AUDIO_DEFAULT, opt.audio === true ? {} : opt.audio) : null;
     const main = v.doc.querySelector('main') || v.doc.body;
     const lines = [];
@@ -590,6 +593,11 @@
       if (tag === 'h2') blank();  // 試卷標題前面不空行（辨識套件把頁首的附圖標記放在標題前）
       if (tag === 'h3' && el.closest('section.vt-q')) blank();
       grpBlank(el);
+      if (tag === 'table' && tblAxis) {
+        const ls = window.vitoolsHtmlTable.replaceAll(tableLine(el, au), tblAxis).text.split('\n').filter(s => s.trim());
+        ls.forEach(t => lines.push({ text: t, el: null, tbl: el, fixed: true }));
+        continue;
+      }
       let text = tag === 'table' ? tableLine(el, au) : inlineText(el, au);
       if (au) {
         const sec = el.closest('section.vt-q');
@@ -704,14 +712,15 @@
   const MUSIC_BLOCK_RE = /^[ \t]*[【\[]樂譜[】\]][ \t]*\n[\s\S]*?\n[ \t]*[【\[]\/樂譜[】\]][ \t]*$/gm;
   function applyText(v, t, newText) {
     // 譜例的行（樂譜區塊、［譜例］）不寫回：比對前兩邊都拿掉
-    const A = t.lines.filter(l => !l.fixed);
+    // 表格改寫的條列文字（tbl）留著一起比對（不然會被當成新增的段落），對上、改過、刪掉都不寫回
+    const A = t.lines.filter(l => !l.fixed || l.tbl);
     const B = newText.replace(/\r\n?/g, '\n').replace(MUSIC_BLOCK_RE, '\u0000').replace(/\n+$/, '').split('\n')
       .filter(l => l !== '\u0000' && l.trim() !== '［譜例］');
     const n = A.length, m = B.length;
     const L = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
     for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
       L[i][j] = A[i].text === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
-    const res = { changed: 0, added: 0, removed: 0 };
+    const res = { changed: 0, added: 0, removed: 0, tableKept: 0 };
     const touched = new Map();  // 元素 → 新的幾行（一個元素多行：<br>）
     let i = 0, j = 0, lastEl = null;
     const pending = [];  // [舊行, 新行] 的一段差異
@@ -721,11 +730,13 @@
       const k = Math.min(olds.length, news.length);
       for (let x = 0; x < k; x++) {
         const o = A[olds[x]];
+        if (o.tbl) { lastEl = o.tbl; res.tableKept++; continue; }
         if (o.el) { (touched.get(o.el) || touched.set(o.el, A.filter(l => l.el === o.el).map(l => l.text)).get(o.el))[o.part || 0] = news[x]; res.changed++; lastEl = o.el; }
         else if (news[x].trim()) addAfter(news[x]);
       }
       for (let x = k; x < olds.length; x++) {
         const o = A[olds[x]];
+        if (o.tbl) { res.tableKept++; continue; }
         if (o.el) { (touched.get(o.el) || touched.set(o.el, A.filter(l => l.el === o.el).map(l => l.text)).get(o.el))[o.part || 0] = null; res.removed++; }
       }
       for (let x = k; x < news.length; x++) if (news[x].trim()) addAfter(news[x]);
@@ -741,7 +752,7 @@
       res.added++;
     }
     while (i < n || j < m) {
-      if (i < n && j < m && A[i].text === B[j]) { flush(); if (A[i].el) lastEl = A[i].el; i++; j++; }
+      if (i < n && j < m && A[i].text === B[j]) { flush(); if (A[i].el || A[i].tbl) lastEl = A[i].el || A[i].tbl; i++; j++; }
       else if (j < m && (i === n || L[i][j + 1] >= L[i + 1][j])) { pending.push([null, B[j]]); j++; }
       else { pending.push([i, null]); i++; }
     }

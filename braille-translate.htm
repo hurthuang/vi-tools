@@ -727,6 +727,8 @@
             </div>
             <div id="bt-vtdoc-bar" hidden role="region" aria-label="中繼檔" style="padding:6px 10px;margin-bottom:8px;background:#e3f2fd;color:#1b1f2d;border:1px solid #90caf9;border-radius:6px;font-size:0.85em;">
                 <span id="bt-vtdoc-msg"></span>
+                <label id="bt-vtdoc-tblw" hidden title="版面整理設成「保留表格」的表格，點字要怎麼寫（在這裡改不會存回中繼檔）">表格：<select id="bt-vtdoc-tbl" onchange="btVtdocTableAxis(this.value)">
+                    <option value="rows">以列為軸</option><option value="cols">以欄為軸</option><option value="html">照 HTML 原文</option></select></label>
                 <button type="button" onclick="btVtdocSave()" title="改過的文字、修正的讀音（多音字）存回中繼檔；點字的換行、版面不會寫進去" style="padding:3px 10px;font-size:0.95em;background:#1565c0;">存回中繼檔</button>
                 <button type="button" onclick="btVtdocClose()" title="不再跟中繼檔連動（輸入框的文字留著）" style="padding:3px 10px;font-size:0.95em;background:#757575;">關閉連動</button>
             </div>
@@ -5614,12 +5616,47 @@ async function _btOpenDocx(file) {
 // ════════════════════════════════════════════════════════════
 let _btVtdoc = null;   // { v, t（開啟時的純文字與行對應）, name }
 
+// 版面整理「保留表格」的表格：預設改寫成條列文字（以列為軸），這些行不存回；選「照 HTML 原文」就照舊寫 <table>（可以存回）
+//   選的寫法記在這台電腦（vi-bt-vtdoc-table）
+function _btTblAxis() {
+    const a = localStorage.getItem('vi-bt-vtdoc-table');
+    return a === 'cols' || a === 'html' ? a : 'rows';
+}
+function _btVtdocText(v) {
+    const a = _btTblAxis();
+    return vitoolsVtdoc.toText(v, { scores: 'block', tables: a === 'html' ? null : a });
+}
+function _btTblNote() {
+    const n = _btVtdoc && _btVtdoc.tblN;
+    if (!n) return '';
+    const a = _btTblAxis();
+    return a === 'html' ? `，表格 ${n} 個照 HTML 原文` : `，表格 ${n} 個寫成條列文字（${a === 'cols' ? '以欄' : '以列'}為軸；表格在這裡改不會存回，要到版面整理改）`;
+}
+function btVtdocTableAxis(a) {
+    localStorage.setItem('vi-bt-vtdoc-table', a);
+    if (!_btVtdoc) return;
+    const ta = document.getElementById('input-text');
+    if (ta.value !== _btVtdoc.t.text) {
+        _btVtdocBar('輸入框的文字改過了，表格的寫法下次開檔才會換（或先存回中繼檔再重新開）。');
+        return;
+    }
+    _btVtdoc.t = _btVtdocText(_btVtdoc.v);
+    ta.value = _btVtdoc.t.text;
+    render();
+    btSaveSessionDebounced();
+    _btVtdocReadings(_btVtdoc.v, _btVtdoc.name);
+}
+
 // opt.docx：從 Word 檔做的（_btOpenDocx），提示列說是 Word 檔、算式幾個
 function btVtdocOpen(html, name, opt) {
     const v = vitoolsVtdoc.parse(html);
     if (!v) throw new Error('不是中繼檔');
-    const t = vitoolsVtdoc.toText(v, { scores: 'block' });
-    _btVtdoc = { v, t, name, docx: opt && opt.docx, mathN: opt && opt.math };
+    const t = _btVtdocText(v);
+    // 「保留表格」的表格有幾個（不管現在選哪種寫法）
+    const tblN = new Set(vitoolsVtdoc.toText(v, { tables: 'rows' }).lines.filter(l => l.tbl).map(l => l.tbl)).size;
+    _btVtdoc = { v, t, name, docx: opt && opt.docx, mathN: opt && opt.math, tblN };
+    document.getElementById('bt-vtdoc-tblw').hidden = !tblN;
+    document.getElementById('bt-vtdoc-tbl').value = _btTblAxis();
     const mb = vitoolsVtdoc.mathBrl(v);
     _btMath.hand = mb.hand; _btMath.stale = mb.stale; _btMath.version++;
     const sb = vitoolsVtdoc.scoreBrl(v);
@@ -5650,7 +5687,7 @@ function _btVtdocReadings(v, name) {
     btSaveSession();
     const st = _btMath.stale;
     _btVtdocBar(_btVtdocHead(v, name) + (n ? `，讀音修正 ${n} 個` : '') + (bad ? `（${bad} 個讀音看不懂，沒有套用）` : '') +
-        (_btMath.hand.size ? `，算式手改點字 ${_btMath.hand.size} 個` : '') +
+        (_btMath.hand.size ? `，算式手改點字 ${_btMath.hand.size} 個` : '') + _btTblNote() +
         (_btVtdoc && _btVtdoc.score && _btVtdoc.score.total ? `，譜例 ${_btVtdoc.score.total} 塊（點字樂譜 ${_btVtdoc.score.hand.size} 塊` +
             (_btVtdoc.score.draft ? `；${_btVtdoc.score.draft} 塊是辨識草稿，還沒在音樂點字確認，先標［譜例］` : '') +
             (_btVtdoc.score.stale ? `；${_btVtdoc.score.stale} 塊的點字是舊的（音符後來改過），先標［譜例］，請回音樂點字重存` : '') + '）' : '') +
@@ -5672,6 +5709,7 @@ function _btVtdocBar(msg) {
 
 function btVtdocClose() {
     _btVtdoc = null;
+    document.getElementById('bt-vtdoc-tblw').hidden = true;
     _btMath.hand = new Map(); _btMath.stale = []; _btMath.version++;
     _btScoreHand = new Map();
     _btVtdocBar('');
@@ -5694,14 +5732,15 @@ function btVtdocSave() {
     });
     const note = `文字 ${r.changed} 行修改、${r.added} 行新增、${r.removed} 行刪除；讀音 ${nRead} 個`;
     const html = vitoolsVtdoc.serialize(v, '文字轉點字', note);
-    _btVtdoc.t = vitoolsVtdoc.toText(v, { scores: 'block' });   // 之後再存，以現在的內容為準
+    _btVtdoc.t = _btVtdocText(v);   // 之後再存，以現在的內容為準
     const fname = /\.vtdoc\.html?$/i.test(name) ? name : name.replace(/\.html?$/i, '') + '.vtdoc.html';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
     a.download = fname;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    _btVtdocBar(`已存回 ${fname}：${note}` + (skipped ? `（${skipped} 個點字修正不是注音，沒有寫回）` : '') + '。');
+    _btVtdocBar(`已存回 ${fname}：${note}` + (skipped ? `（${skipped} 個點字修正不是注音，沒有寫回）` : '') +
+        (r.tableKept ? `。表格改寫的條列文字有 ${r.tableKept} 行改過或刪掉，沒有存回（表格要到版面整理改）` : '') + '。');
 }
 
 function saveInputText() {
