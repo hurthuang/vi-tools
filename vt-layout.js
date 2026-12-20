@@ -1856,21 +1856,57 @@
   }
   function baseName() { return fname.replace(/\.vtdoc\.html?$/i, '').replace(/\.html?$/i, ''); }
   function saveTxt() { if (V) { download(baseName() + '.txt', plainText(), 'text/plain;charset=utf-8'); status('已存成 ' + baseName() + '.txt'); } }
-  // 題目檔（Word）：算式寫成 Word 數學式、整份唯讀（vtdoc-docx.js）；還沒有 MathML 的算式用 MathJax 轉（不改中繼檔）
-  async function saveDocx() {
+  // 題目檔（Word）：算式寫成 Word 數學式（vtdoc-docx.js）；還沒有 MathML 的算式用 MathJax 轉（不改中繼檔）。
+  // 先問限制編輯：唯讀（預設）、唯讀＋密碼、不限制（老師校對時可以直接在 Word 裡改）；選項記住，密碼不記
+  const DX_LOCK = 'vi-ly-docx-lock';
+  function saveDocx() {
     if (!V || !window.vitoolsVtdocDocx) return;
     endEdit();
-    status('正在產生題目檔…');
+    const dlg = $('ly-dx');
+    let mode = 'readOnly';
+    try { mode = localStorage.getItem(DX_LOCK) || 'readOnly'; } catch (e) { /* */ }
+    const radios = Array.from(dlg.querySelectorAll('input[name="ly-dx-lock"]'));
+    (radios.find(r => r.value === mode) || radios[0]).checked = true;
+    $('ly-dx-pw').value = ''; $('ly-dx-pw').type = 'password'; $('ly-dx-show').checked = false;
+    $('ly-dx-err').textContent = '';
+    $('ly-dx-pw-w').hidden = mode !== 'password';
+    $('ly-dx-ok').disabled = false;
+    dlg.showModal();
+    (radios.find(r => r.checked) || radios[0]).focus();
+  }
+  function initDocxDialog() {
+    const dlg = $('ly-dx');
+    const radios = Array.from(dlg.querySelectorAll('input[name="ly-dx-lock"]'));
+    radios.forEach(r => r.addEventListener('change', () => { $('ly-dx-pw-w').hidden = r.value !== 'password' || !r.checked; $('ly-dx-err').textContent = ''; }));
+    $('ly-dx-show').addEventListener('change', () => { $('ly-dx-pw').type = $('ly-dx-show').checked ? 'text' : 'password'; });
+    $('ly-dx-pw').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('ly-dx-ok').click(); } });
+    $('ly-dx-cancel').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('close', () => { $('ly-dx-pw').value = ''; $('ly-out').focus(); });   // 選單已收起：焦點回「輸出 ▾」
+    dlg.addEventListener('cancel', e => { if ($('ly-dx-ok').disabled) e.preventDefault(); });
+    $('ly-dx-ok').addEventListener('click', async () => {
+      const mode = (radios.find(r => r.checked) || radios[0]).value;
+      const pw = $('ly-dx-pw').value;
+      if (mode === 'password' && !pw) { $('ly-dx-err').textContent = '請輸入密碼，或改選「唯讀，不設密碼」'; $('ly-dx-pw').focus(); return; }
+      try { localStorage.setItem(DX_LOCK, mode); } catch (e) { /* */ }
+      $('ly-dx-ok').disabled = true;
+      await buildDocx(mode === 'none' ? 'none' : 'readOnly', mode === 'password' ? pw : '');
+      $('ly-dx-ok').disabled = false;
+      $('ly-dx-pw').value = '';
+      dlg.close();
+    });
+  }
+  async function buildDocx(lock, password) {
+    status(password ? '正在產生題目檔（設密碼要幾秒鐘）…' : '正在產生題目檔…');
     try {
       const texToMml = window.MathJax && MathJax.tex2mml ? tex => MathJax.tex2mml(tex, { display: false }) : null;
-      const r = await vitoolsVtdocDocx.build(V, { texToMml });
+      const r = await vitoolsVtdocDocx.build(V, { texToMml, lock, password });
       const name = baseName() + '_題目.docx';
       const a = document.createElement('a');
       a.href = URL.createObjectURL(r.blob); a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       const s = r.stats;
-      let msg = '已存成 ' + name + '（題目 ' + s.questions + ' 題、算式 ' + s.math + ' 個' + (s.tables ? '、表格 ' + s.tables + ' 個' : '') + '）';
+      let msg = '已存成 ' + name + '（' + (lock === 'none' ? '不限制編輯' : password ? '唯讀，有密碼' : '唯讀') + '；題目 ' + s.questions + ' 題、算式 ' + s.math + ' 個' + (s.tables ? '、表格 ' + s.tables + ' 個' : '') + '）';
       if (s.failed.length) msg += '；' + s.failed.length + ' 個算式轉不成 Word 數學式，照 LaTeX 原樣放：' + s.failed.slice(0, 3).join('、') + (s.failed.length > 3 ? '…' : '');
       status(msg);
     } catch (e) {
@@ -2437,6 +2473,7 @@
     document.querySelectorAll('input[name="ly-mode"]').forEach(r => r.addEventListener('change', showMode));
     $('ly-txt').addEventListener('click', saveTxt);
     $('ly-docx').addEventListener('click', saveDocx);
+    initDocxDialog();
     $('ly-copy').addEventListener('click', copyText);
     $('ly-send').addEventListener('click', sendP2a);
     ['ly-hrow', 'ly-hcol'].forEach(id => $(id).addEventListener('change', e => {

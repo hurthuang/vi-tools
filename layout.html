@@ -138,7 +138,7 @@ kbd{font:inherit;font-size:.78rem;border:1px solid #bbb;border-radius:3px;paddin
     <button class="btn" id="ly-out" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="ly-out-menu">輸出 ▾</button>
     <span id="ly-out-menu" class="ly-menu" role="group" aria-label="輸出" hidden>
       <button class="btn" id="ly-send" type="button" title="打開朗讀與音檔，帶排好的文字與中繼檔過去（標成已排版）">送到朗讀與音檔</button>
-      <button class="btn" id="ly-docx" type="button" title="Word 檔，算式是 Word 數學式，題目用標題樣式（NVDA 按 H 跳題），整份唯讀；學生另開作答檔作答">存成題目檔（.docx）</button>
+      <button class="btn" id="ly-docx" type="button" title="Word 檔，算式是 Word 數學式，題目用標題樣式（NVDA 按 H 跳題），可選唯讀、設密碼或不限制；學生另開作答檔作答">存成題目檔（.docx）…</button>
       <button class="btn" id="ly-txt" type="button">存成 .txt</button>
       <button class="btn" id="ly-copy" type="button">複製全部文字</button>
     </span>
@@ -286,6 +286,20 @@ kbd{font:inherit;font-size:.78rem;border:1px solid #bbb;border-radius:3px;paddin
   <p id="ly-wd-only-w"><button class="btn" id="ly-wd-only" type="button">只開 Word（沒有原卷）</button>
     <label><input type="checkbox" id="ly-wd-skip"> 以後只開 Word，不要再問</label></p>
   <p><button class="btn" id="ly-wd-cancel" type="button">取消</button></p>
+</dialog>
+<dialog id="ly-dx" aria-labelledby="ly-dx-h">
+  <h2 id="ly-dx-h">存成題目檔（.docx）</h2>
+  <fieldset>
+    <legend>限制編輯</legend>
+    <p><label><input type="radio" name="ly-dx-lock" value="readOnly" checked> 唯讀，不設密碼（給學生讀題；老師要改時在 Word「校閱」→「限制編輯」→「停止保護」）</label></p>
+    <p><label><input type="radio" name="ly-dx-lock" value="password"> 唯讀，設密碼（停止保護要輸入密碼）</label></p>
+    <p id="ly-dx-pw-w" hidden><label>密碼 <input type="password" id="ly-dx-pw" autocomplete="new-password" aria-describedby="ly-dx-pw-h"></label>
+      <label><input type="checkbox" id="ly-dx-show"> 顯示密碼</label><br>
+      <span id="ly-dx-pw-h" class="dim">密碼不會記下來，忘了只能從版面整理重新存一份。這只是 Word 的保護，不是加密。</span></p>
+    <p><label><input type="radio" name="ly-dx-lock" value="none"> 不限制（校對用，可以直接在 Word 裡改）</label></p>
+  </fieldset>
+  <p id="ly-dx-err" role="alert"></p>
+  <p><button class="btn pri" id="ly-dx-ok" type="button">存檔</button> <button class="btn" id="ly-dx-cancel" type="button">取消</button></p>
 </dialog>
 <script src="html-table.js"></script>
 <script src="vtdoc.js"></script>

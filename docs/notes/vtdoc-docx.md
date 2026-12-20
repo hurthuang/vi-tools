@@ -61,6 +61,16 @@
 
 - **NVDA 實測**（2026-12-19，這台 NVDA 2026.3.1＋MathCAT、Microsoft 365，UIA）：兩份產生的題目檔，標題第 1～3 級、H 跳題、算式念法與 Nemeth 點字、表格（「表格 有 3 列 2 欄」、Ctrl＋Alt＋方向鍵逐格念欄名列名）都對。**撇號 NVDA 讀到的是 A′（⠠⠁⠄，念 a prime）**，上面 OMML2MML 比對的 ⠸⠄ 只是檢查方法的差別。
 - 不認得的指令（辨識成 `a\cdotb\cdotc`、`\textcircled{2}`）MathJax 畫成紅字原始碼（`mtext mathcolor="red"`），不是 merror；也當成轉不成，照 LaTeX 原文放並列在狀態列。10 份共 19 個，都是辨識出來就有問題的（`\textcircled` 是 MathJax 不支援，之後可在開檔整理換成 ②）。
+## 限制編輯的選項（2026-12-20）
+
+使用者要求：老師校對時要能在 Word 裡改，所以「存成題目檔（.docx）…」先開對話框 `#ly-dx`（vt-layout.js `saveDocx`／`initDocxDialog`／`buildDocx`）：
+
+- 唯讀，不設密碼（預設）：`<w:documentProtection w:edit="readOnly" w:enforcement="1"/>`，跟之前一樣。
+- 唯讀，設密碼：同上加 `w:hash`／`w:salt`（SHA-512、100000 次，`cryptAlgorithmSid 14`）。Word 的算法（同 Apache POI XWPFSettings）：先算舊式 32 位元雜湊（ECMA-376 Part 4 2.15.1.28，字元取低位元組、0 就取高位元組，最多 15 個字），寫成位元組反過來的 8 個十六進位字，UTF-16LE，前面接 salt 做 SHA-512，再「雜湊＋次數（4 位元組 LE）」重複；`vitoolsVtdocDocx._legacyHash`／`_protectAttrs`。瀏覽器算一次約 0.2～0.3 秒。
+- 不限制：不寫 documentProtection（`opt.lock: 'none'`，舊的 `false` 也算）。
+- 選項記在 localStorage `vi-ly-docx-lock`（readOnly／password／none），密碼不記；選密碼但沒填會擋下來提示；關掉對話框焦點回「輸出 ▾」。
+- **Word 實測**（Microsoft 365，背景 Word COM）：不限制 ProtectionType −1；唯讀 3、Unprotect 不用密碼；密碼 `abc`、`視障123`、20 個字的英文：錯的密碼拒絕、對的密碼解開。
+
 - 從瀏覽器下載的題目檔有「來自網路」的標記，Word 用**受保護的檢視**開（也是唯讀），NVDA 照樣讀；學生不用按「啟用編輯」。
 
 ## 還沒做

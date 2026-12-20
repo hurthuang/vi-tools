@@ -1,7 +1,7 @@
 // 中繼檔 → 題目檔（Word .docx）：學生用 NVDA 讀題（題目檔唯讀），另開作答檔用 nemethWord 作答。
 //   看得到的內容照 toText 的規則（附圖、表格照版面整理的設定；常用詞句用點字卷的字）；
 //   算式寫成 Word 數學式（mathml-omml.js）；h1／h2／h3＝標題 1～3（NVDA 按 H、1～3 跳題）；
-//   整份限制編輯成唯讀（不設密碼，只防讀題時改到）；一定要寫 compatibilityMode 15，不然 Word 用相容模式開。
+//   預設整份限制編輯成唯讀（不設密碼，只防讀題時改到；也可以不限制，或設密碼）；一定要寫 compatibilityMode 15，不然 Word 用相容模式開。
 // docs/notes/vtdoc-docx.md
 (function () {
   'use strict';
@@ -190,9 +190,57 @@
       '</w:styles>';
   }
 
-  function settingsXml(lock) {
-    return XML + `<w:settings ${W} ${M}>` +
-      (lock ? '<w:documentProtection w:edit="readOnly" w:enforcement="1"/>' : '') +
+  // ---- 限制編輯的密碼（Word 的做法，同 Apache POI XWPFSettings）：
+  //   先算舊式 32 位元雜湊（ECMA-376 Part 4, 2.15.1.28），寫成 8 個十六進位字（位元組反過來）、
+  //   UTF-16LE，前面加 16 位元組 salt 做 SHA-512，再把「雜湊＋次數（4 位元組）」重複 100000 次。
+  //   這不是加密，只是 Word 停止保護時要問密碼；檔案內容誰都讀得到。
+  const INIT_CODE = [0xE1F0, 0x1D0F, 0xCC9C, 0x84C0, 0x110C, 0x0E10, 0xF1CE, 0x313E, 0x1872, 0xE139, 0xD40F, 0x84F9, 0x280C, 0xA96A, 0x4EC3];
+  const ENC_MATRIX = [
+    [0xAEFC, 0x4DD9, 0x9BB2, 0x2745, 0x4E8A, 0x9D14, 0x2A09], [0x7B61, 0xF6C2, 0xFDA5, 0xEB6B, 0xC6F7, 0x9DCF, 0x2BBF],
+    [0x4563, 0x8AC6, 0x05AD, 0x0B5A, 0x16B4, 0x2D68, 0x5AD0], [0x0375, 0x06EA, 0x0DD4, 0x1BA8, 0x3750, 0x6EA0, 0xDD40],
+    [0xD849, 0xA0B3, 0x5147, 0xA28E, 0x553D, 0xAA7A, 0x44D5], [0x6F45, 0xDE8A, 0xAD35, 0x4A4B, 0x9496, 0x390D, 0x721A],
+    [0xEB23, 0xC667, 0x9CEF, 0x29FF, 0x53FE, 0xA7FC, 0x5FD9], [0x47D3, 0x8FA6, 0x0F6D, 0x1EDA, 0x3DB4, 0x7B68, 0xF6D0],
+    [0xB861, 0x60E3, 0xC1C6, 0x93AD, 0x377B, 0x6EF6, 0xDDEC], [0x45A0, 0x8B40, 0x06A1, 0x0D42, 0x1A84, 0x3508, 0x6A10],
+    [0xAA51, 0x4483, 0x8906, 0x022D, 0x045A, 0x08B4, 0x1168], [0x76B4, 0xED68, 0xCAF1, 0x85C3, 0x1BA7, 0x374E, 0x6E9C],
+    [0x3730, 0x6E60, 0xDCC0, 0xA9A1, 0x4363, 0x86C6, 0x1DAD], [0x3331, 0x6662, 0xCCC4, 0x89A9, 0x0373, 0x06E6, 0x0DCC],
+    [0x1021, 0x2042, 0x4084, 0x8108, 0x1231, 0x2462, 0x48C4]];
+  function legacyHash(pw) {
+    const s = Array.from(pw).slice(0, 15).map(c => { const u = c.charCodeAt(0); return (u & 0xFF) || (u >> 8) & 0xFF; });
+    if (!s.length) return '00000000';
+    let high = INIT_CODE[s.length - 1];
+    s.forEach((ch, i) => {
+      const row = ENC_MATRIX[15 - s.length + i];
+      for (let bit = 0; bit < 7; bit++) if (ch & (1 << bit)) high ^= row[bit];
+    });
+    const rot = v => ((v & 0x4000) ? 1 : 0) | ((v << 1) & 0x7FFF);
+    let low = 0;
+    for (let i = s.length - 1; i >= 0; i--) low = rot(low) ^ s[i];
+    low = rot(low) ^ s.length ^ 0xCE4B;
+    const v = ((high << 16) | low) >>> 0;
+    return [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, v >>> 24].map(x => x.toString(16).toUpperCase().padStart(2, '0')).join('');
+  }
+  const b64 = u8 => { let s = ''; u8.forEach(x => { s += String.fromCharCode(x); }); return btoa(s); };
+  async function protectAttrs(pw, saltIn) {
+    const spin = 100000;
+    const salt = saltIn || crypto.getRandomValues(new Uint8Array(16));
+    const hex = legacyHash(pw);
+    const buf = new Uint8Array(salt.length + hex.length * 2);
+    buf.set(salt);
+    for (let i = 0; i < hex.length; i++) buf[salt.length + i * 2] = hex.charCodeAt(i);
+    let h = new Uint8Array(await crypto.subtle.digest('SHA-512', buf));
+    const step = new Uint8Array(68);
+    for (let i = 0; i < spin; i++) {
+      step.set(h); step[64] = i & 0xFF; step[65] = (i >>> 8) & 0xFF; step[66] = (i >>> 16) & 0xFF; step[67] = (i >>> 24) & 0xFF;
+      h = new Uint8Array(await crypto.subtle.digest('SHA-512', step));
+    }
+    return ` w:cryptProviderType="rsaAES" w:cryptAlgorithmClass="hash" w:cryptAlgorithmType="typeAny" w:cryptAlgorithmSid="14" w:cryptSpinCount="${spin}" w:hash="${b64(h)}" w:salt="${b64(salt)}"`;
+  }
+
+  // lock：'readOnly'（限制編輯成唯讀）或 'none'；password：有值就停止保護要密碼
+  async function settingsXml(lock, password) {
+    let prot = '';
+    if (lock === 'readOnly') prot = '<w:documentProtection w:edit="readOnly" w:enforcement="1"' + (password ? await protectAttrs(password) : '') + '/>';
+    return XML + `<w:settings ${W} ${M}>` + prot +
       '<w:defaultTabStop w:val="480"/>' +
       '<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat>' +
       '<m:mathPr><m:mathFont m:val="Cambria Math"/><m:defJc m:val="left"/><m:dispDef/></m:mathPr>' +
@@ -226,7 +274,7 @@
     '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>' +
     '</Relationships>';
 
-  // opt.texToMml(tex)：沒有 MathML 的算式用它轉（版面整理傳 MathJax.tex2mml）；opt.lock：唯讀（預設 true）
+  // opt.texToMml(tex)：沒有 MathML 的算式用它轉（版面整理傳 MathJax.tex2mml）；opt.lock：'readOnly'（預設）／'none'（舊的 false 也是不限制）；opt.password：限制編輯的密碼（空白＝不設）
   // 回傳 { blob, stats: { math, failed: [LaTeX…], tables, questions } }
   async function build(v, opt = {}) {
     if (!window.vitoolsOmml) throw new Error('沒有載入 mathml-omml.js');
@@ -244,11 +292,12 @@
     zip.file('word/_rels/document.xml.rels', DOCRELS);
     zip.file('word/document.xml', doc);
     zip.file('word/styles.xml', stylesXml());
-    zip.file('word/settings.xml', settingsXml(opt.lock !== false));
+    const lock = opt.lock === false || opt.lock === 'none' ? 'none' : 'readOnly';
+    zip.file('word/settings.xml', await settingsXml(lock, lock === 'readOnly' ? opt.password || '' : ''));
     zip.file('docProps/core.xml', coreXml(title));
     const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
     return { blob, stats, xml: opt.keepXml ? doc : undefined };
   }
 
-  window.vitoolsVtdocDocx = { build };
+  window.vitoolsVtdocDocx = { build, _legacyHash: legacyHash, _protectAttrs: protectAttrs };
 })();
