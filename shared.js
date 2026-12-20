@@ -355,13 +355,18 @@ function fixWordPlainText(text) {
 }
 
 // EQ 欄位碼 → 文字：\o 疊字（注音取國字、○ 疊數字取圈號）、\s 上下標、\f 分數、\r 根號，其餘取內容
-//   wordEqMath（docxXmlToText 的 { math: true }，版面整理用）：\f 分數、\x\to 上橫線（線段）寫成 LaTeX \( \)
+//   wordEqMath（docxXmlToText 的 { math: true }，版面整理用）寫成 LaTeX \( \)：\f 分數、\r 根號、
+//   \x\to 與 \o(¯,AB) 上橫線（線段）、\o(︵,AB) 弧、\o(　,X) 只取 X、\b\lc\{(\a\al(…)) 聯立方程式、
+//   \s\up／\s\do 與欄位裡用 Word 上標／下標排的字（4x²）
 let wordEqMath = false;
 let wordOle = null;   // MathType 物件 r:id → LaTeX（docxXmlToText 的 { ole }，vtdoc-build.js 用 mathtype.js 先轉好）
+const EQ_UP = '\u0001', EQ_UP_END = '\u0002', EQ_DN = '\u0005', EQ_DN_END = '\u0006';   // \s\up／\s\do 內容的記號（\o 裡的 \s\up 是注音，丟掉）
+const EQ_RUP = '\u000e', EQ_RDN = '\u000f', EQ_R_END = '\u0007';                     // 欄位碼裡用 Word 上標／下標排的字（\o 不丟）
+const EQ_ROW = '\u0010', EQ_COL = '\u0011', EQ_ARR_END = '\u0012';                     // \a 的列（\b 收成 cases）
+const EQ_BAR = /^[¯‾￣＿_－―─]+$/, EQ_ARC = /^[︵⌒⁀]+$/, EQ_BLANK = /^[\s\u3000]*$/;
 function evalWordEq(instr) {
     let tex = false;
     const s = instr.replace(/^\s*eq\b/i, '').replace(/\\\*\s*("[^"]*"|\S+)/g, '');
-    const UP = '\u0001', UP_END = '\u0002';   // 上標內容的記號：\o 裡是注音，丟掉；其他地方保留
     let i = 0;
     function seq(stops) {
         let out = '';
@@ -378,12 +383,20 @@ function evalWordEq(instr) {
         }
         return out;
     }
+    const noScript = a => a.replace(new RegExp(EQ_UP + '[^' + EQ_UP_END + ']*' + EQ_UP_END, 'g'), '');   // 原本的做法：只丟 \s\up（注音）
     function cmd() {
         const name = /^\\([a-zA-Z]+)/.exec(s.slice(i));
         i += name[0].length;
-        const opts = [];
+        const opts = [], brk = {}, num = {};
         let om;
-        while ((om = /^\s*\\([a-zA-Z]+)\s*(-?\d+)?/.exec(s.slice(i)))) { opts.push(om[1].toLowerCase()); i += om[0].length; }
+        while ((om = /^\s*\\([a-zA-Z]+)\s*(-?\d+)?/.exec(s.slice(i)))) {
+            const o = om[1].toLowerCase();
+            opts.push(o); if (om[2]) num[o] = +om[2]; i += om[0].length;
+            if (wordEqMath && /^[lrb]c$/.test(o)) {   // \lc\{ 括號字元（可能有反斜線；其他工具照舊）
+                if (s[i] === '\\' && s[i + 1] && !/[a-zA-Z]/.test(s[i + 1])) { brk[o] = s[i + 1]; i += 2; }
+                else if (s[i] && !/[\s(\\]/.test(s[i])) { brk[o] = s[i]; i++; }
+            }
+        }
         while (s[i] === ' ') i++;
         const args = [];
         if (s[i] === '(') {
@@ -396,25 +409,89 @@ function evalWordEq(instr) {
         }
         switch (name[1].toLowerCase()) {
             case 'o': {
-                const plain = args.map(a => a.replace(new RegExp(UP + '[^' + UP_END + ']*' + UP_END, 'g'), '').trim()).filter(Boolean);
+                const plain = args.map(a => noScript(a).trim()).filter(Boolean);
                 const shape = plain.findIndex(a => /^[○◯]$/.test(a));
                 const num = plain.length === 2 && shape >= 0 ? +plain[1 - shape] : 0;
                 if (num >= 1 && num <= 20 && /^\d+$/.test(plain[1 - shape])) return String.fromCharCode(0x245F + num);
+                if (wordEqMath) {
+                    const all = args.map(a => noScript(a));
+                    const keep = all.filter(a => !EQ_BLANK.test(a));
+                    if (keep.length === 1 && all.length >= 2) return keep[0].trim();   // \o\ac(　,\F(1,2))：空白疊字只是外框
+                    if (plain.length === 2) {
+                        const k = plain.findIndex(a => EQ_BAR.test(a) || EQ_ARC.test(a));
+                        const body = plain[1 - k];
+                        if (k >= 0 && body && /^[A-Za-z0-9′'\s\u0003\u0004\\{}^_]+$/.test(body) && /[A-Za-z0-9]/.test(body)) {
+                            tex = true;
+                            const b = unmark(body).replace(/\s+/g, '').replace(/′/g, "'");
+                            return EQ_BAR.test(plain[k]) ? '\\overline{' + b + '}' : '\\overset{\\frown}{' + b + '}';
+                        }
+                    }
+                }
                 return plain.join('');
             }
-            case 's': return opts.includes('up') ? UP + args.join('') + UP_END : args.join('');
+            case 's':
+                if (opts.includes('up')) return EQ_UP + args.join('') + EQ_UP_END;
+                if (opts.includes('do') && wordEqMath) return EQ_DN + args.join('') + EQ_DN_END;
+                return args.join('');
             case 'f':
                 if (wordEqMath && args.length === 2) { tex = true; return '\\frac{' + unmark(args[0]) + '}{' + unmark(args[1]) + '}'; }
                 return args.length === 2 ? args[0] + '/' + args[1] : args.join('');
             case 'x':   // 框線：\to 上橫線＝線段 AB
                 if (wordEqMath && opts.includes('to') && opts.length === 1) { tex = true; return '\\overline{' + unmark(args.join('')) + '}'; }
                 return args.join('');
-            case 'r': return args.length === 2 ? args[0] + '√' + args[1] : '√' + args.join('');
+            case 'r':
+                if (wordEqMath && args.length && args.length <= 2) {
+                    tex = true;
+                    const rad = unmark(args[args.length - 1]), deg = args.length === 2 ? unmark(args[0]).trim() : '';
+                    return (deg ? '\\sqrt[' + deg + ']{' : '\\sqrt{') + rad + '}';
+                }
+                return args.length === 2 ? args[0] + '√' + args[1] : '√' + args.join('');
+            case 'a':   // 陣列：一列一個參數（\co2 兩欄）；外面有 \b 時收成 cases，沒有就是 matrix
+                if (wordEqMath && args.length >= 2) {
+                    const cols = Math.max(1, num.co || 1);
+                    const rows = [];
+                    for (let k = 0; k < args.length; k += cols) rows.push(args.slice(k, k + cols).map(a => a.trim()).join(EQ_COL));
+                    return EQ_ROW + rows.join(EQ_ROW) + EQ_ARR_END;
+                }
+                return args.join(wordEqMath ? '，' : '');
+            case 'b': {
+                if (!wordEqMath) return args.join('');
+                const inner = args.join(',');
+                const L = brk.bc || brk.lc || (opts.some(o => /^[lrb]c$/.test(o)) ? '' : '('), R0 = brk.bc ? ({ '(': ')', '[': ']', '{': '}', '<': '>', '|': '|' }[brk.bc] || brk.bc) : brk.rc || (opts.some(o => /^[lrb]c$/.test(o)) ? '' : ')');
+                const arr = new RegExp('^\\s*' + EQ_ROW + '([\\s\\S]*)' + EQ_ARR_END + '\\s*$').exec(inner);
+                if (arr) {
+                    tex = true;
+                    const rows = arr[1].split(EQ_ROW).map(r => r.split(EQ_COL).map(unmark).join(' & '));
+                    if (/[{｛]/.test(L) && !R0) return '\\begin{cases}' + rows.join('\\\\') + '\\end{cases}';
+                    return delim(L, 'left') + '\\begin{matrix}' + rows.join('\\\\') + '\\end{matrix}' + delim(R0, 'right');
+                }
+                return L + inner + R0;
+            }
             default:  return args.join('');
         }
     }
-    const out = seq('').replace(/[\u0001\u0002]/g, '').trim();
-    return tex ? '\u0003' + unmark(out) + '\u0004' : out;
+    function delim(c, side) {
+        const m = { '{': '\\{', '}': '\\}', '｛': '\\{', '｝': '\\}', '(': '(', ')': ')', '[': '[', ']': ']', '|': '|', '<': '\\langle', '>': '\\rangle' };
+        return '\\' + side + (c ? m[c] || c : '.');
+    }
+    let out = seq('');
+    const sameRun = new RegExp('([' + EQ_RUP + EQ_RDN + '])([^' + EQ_R_END + ']*)' + EQ_R_END + '\\1');   // 10⁻³ 常分成「－」「3」兩個上標 run：接起來
+    while (sameRun.test(out)) out = out.replace(sameRun, '$1$2');
+    // 沒被 \o 吃掉的上下標：版面整理寫成 ^{} _{}（空白的只是排版，丟掉）；其他工具照舊只留字
+    out = out.replace(new RegExp('([' + EQ_UP + EQ_DN + '])([^' + EQ_UP_END + EQ_DN_END + ']*)[' + EQ_UP_END + EQ_DN_END + ']|([' + EQ_RUP + EQ_RDN + '])([^' + EQ_R_END + ']*)' + EQ_R_END, 'g'), (_, k1, a1, k2, a2) => {
+        const k = k1 ? (k1 === EQ_UP ? EQ_UP : EQ_DN) : (k2 === EQ_RUP ? EQ_UP : EQ_DN), a = k1 ? a1 : a2;
+        if (!wordEqMath) return a;
+        if (EQ_BLANK.test(a)) return '';
+        tex = true;
+        return (k === EQ_UP ? '^{' : '_{') + unmark(a).trim() + '}';
+    });
+    out = out.replace(new RegExp(EQ_ROW + '([^' + EQ_ARR_END + ']*)' + EQ_ARR_END, 'g'), (_, body) => {   // 外面沒有 \b 的 \a
+        tex = true;
+        return '\\begin{matrix}' + body.split(EQ_ROW).map(row => row.split(EQ_COL).map(unmark).join(' & ')).join('\\\\') + '\\end{matrix}';
+    }).replace(/[\u0001\u0002\u0005-\u0007\u000e-\u0012]/g, '');
+    out = out.trim();
+    // 算式裡的全形英數、運算符號換半形（＋ 留著轉不出 Nemeth）；LaTeX 特殊字元 ＃＄％＆＼＾＿｛｜｝～ 不換
+    return tex ? '\u0003' + unmark(out).replace(/[\uFF01\uFF02\uFF07-\uFF3B\uFF3D\uFF40-\uFF5A]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)) + '\u0004' : out;
 }
 function unmark(s) { return s.replace(/[\u0003\u0004]/g, '').trim(); }
 
@@ -618,6 +695,14 @@ function docxParagraphText(p) {
         else emit('\u0003' + tex + '\u0004');
         lastScript = null;
     }
+    // 欄位碼裡用 Word 上標／下標排的字（聯立方程式裡的 4x²）：標成上下標記號（版面整理才做）
+    function instrScript(r, s) {
+        if (!wordEqMath || r.localName !== 'r' || !/^(?:[0-9A-Za-z+\-−－＋′'.,()（）\s]){1,8}$/.test(s) || !s.trim()) return s;
+        const rPr = Array.from(r.childNodes).find(n => n.localName === 'rPr');
+        const va = rPr && Array.from(rPr.childNodes).find(n => n.localName === 'vertAlign');
+        const v = va && va.getAttributeNS(W, 'val');
+        return v === 'superscript' ? EQ_RUP + scriptTex(s) + EQ_R_END : v === 'subscript' ? EQ_RDN + scriptTex(s) + EQ_R_END : s;
+    }
     function walk(node) {
         for (const el of node.childNodes) {
             if (el.nodeType !== 1) continue;
@@ -637,7 +722,7 @@ function docxParagraphText(p) {
                     break;
                 }
                 case 'pPr': case 'rPr': case 'Fallback': break;
-                case 'instrText': if (fields.length) fields[fields.length - 1].instr += el.textContent; break;
+                case 'instrText': if (fields.length) fields[fields.length - 1].instr += instrScript(node, el.textContent); break;
                 case 'fldChar': {
                     const type = el.getAttributeNS(W, 'fldCharType');
                     const top = fields[fields.length - 1];

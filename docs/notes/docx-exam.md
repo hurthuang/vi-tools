@@ -10,7 +10,7 @@
   - 欄位（`w:fldChar` begin／separate／end + `w:instrText`、`w:fldSimple`）是 EQ 時換成 `evalWordEq` 的結果，丟掉舊的顯示結果；其他欄位（PAGE 等）照舊取顯示結果
   - `w:tab` → Tab、`w:br`／`w:cr` → 換行（勾選題、選項常用段落內換行分行）；表格儲存格內的換行改成空格，免得打斷 Tab 分隔的列
   - `mc:Fallback` 跳過（`mc:AlternateContent` 只取一份，原本會重複）
-- `evalWordEq`：`\o` 疊字（有 `\s\up` 的是注音，丟掉取國字；`○` 疊 1～20 的數字換成 ①～⑳）、`\s` 上下標取內容、`\f(a,b)` → `a/b`、`\r` → `√`，其餘取內容；`\* ...` 格式開關先刪
+- `evalWordEq`：`\o` 疊字（有 `\s\up` 的是注音，丟掉取國字；`○` 疊 1～20 的數字換成 ①～⑳）、`\s` 上下標取內容、`\f(a,b)` → `a/b`、`\r` → `√`，其餘取內容；`\* ...` 格式開關先刪（版面整理寫成 LaTeX 的部分見下面「EQ 欄位寫成算式」）
 - `makeDocxNumberer`：讀 `numbering.xml`、`styles.xml`（段落樣式帶的編號，沿 basedOn 找），照 `lvlText`、`numFmt` 算編號。計數以 abstractNum 為單位（不同 numId 指同一個 abstractNum 會接續編號，和 Word 一樣），`startOverride` 在該 numId 第一次出現時重設；`suff` 是 tab／space 時編號後加一個空格。項目符號（bullet）不輸出
 - `w:sdt` 內容控制項會往裡讀（原本整個略過）
 
@@ -63,6 +63,20 @@
   - 115 學測數學 A、107 瑞豐段考、109 明華段考共 312 個 MathType 物件：JS 版跟 Python 版的 MathML 一字不差（312/312）
   - 跟 MathType 這條路（mtconv 的 MathML）比 MathCAT Nemeth：301/312 相同；不同的 11 個都是這邊比較對（向量 9 個：MathType 那條路點字裡留著 ⃑；等號用文字字體打的 2 個：等號前後沒有空方）
   - 版面整理真的開檔：學測數學 A 算式 5 → 203、107 段考 0 → 106、109 明華 191 → 199；Word 方程式那三組回歸數字不變
+
+## EQ 欄位寫成算式（2026-12-20）
+掃雲端硬碟的 Word 考卷：EQ 算式 486 份，其中 413 份是 .doc（要另存 .docx）。抽 100 份 .doc 用 Word 另存 .docx，裡面有 19,905 個 EQ 算式欄位（`\f` 8,148、`\r` 7,199、`\x\to` 4,581、`\o\ac` 1,628、`\b\lc\{` 84；`\s\up`／`\s\do` 只有 6 個）。原本版面整理只把 `\f`、`\x\to` 寫成 LaTeX，其他照字接起來。現在 `wordEqMath`（版面整理）時：
+- `\r(,x)` → `\sqrt{x}`、`\r(3,x)` → `\sqrt[3]{x}`（原本是「√x」純文字）
+- `\o\ac(¯,AB)`、`\o(AB,¯¯¯)` → `\overline{AB}`（線段）；`\o(︵,AB)` → `\overset{\frown}{AB}`（弧，同 vtdoc.js arcTex）；`\o\ac(　,X)`（空白疊字只是外框）→ X。只在另一個參數是英數時才當線段、弧
+- `\b\lc\{(\a\al(列1,列2))` → `\begin{cases}列1\\列2\end{cases}`（聯立方程式）；其他括號 `\left…\begin{matrix}…\right`；`\a` 單獨用是 matrix，`\co N` 是欄數。`\lc\{` 的括號字元只在版面整理才讀，其他工具照舊
+- `\s\up(y)` → `^{y}`、`\s\do(y)` → `_{y}`（`\o` 裡的 `\s\up` 還是注音，丟掉）；空白的只是排版，丟掉
+- 欄位碼裡用 Word 上標／下標排的字（聯立方程式裡的 `4x2`、向量欄位裡的 `P2P3`）：`instrScript` 標成記號 → `^{2}`、`_{2}`；相鄰同一種的接起來（10⁻³ 常分成「－」「3」兩個 run）。跟 `\s\up` 用不同的記號，`\o` 不會把它們當注音丟掉
+- 寫成算式的欄位：全形英數、運算符號換半形（`＋` 留著，Nemeth 轉不出來；EQ 分數從 11 月起就有這問題）；LaTeX 特殊字元 `＃＄％＆＼＾＿｛｜｝～` 不換
+- 檢查（scratchpad 的 eq_harness.mjs、eq_plain_cmp.mjs、eq_nemeth.mjs）：
+  - 100 份 .doc 另存的 .docx：算式 29,101 → 36,075 個，MathJax 錯誤 3 → 0，留在文字裡的 √ 5,699 → 0、¯ 1,458 → 0、︵ 527 → 0
+  - 73 份原本就是 .docx 的：算式 3,634 → 3,986，錯誤 7 → 4（剩下的是作答底線放在上標裡、粗體負號，跟 EQ 無關）
+  - 不是版面整理（文字轉點字、朗讀與音檔開 Word）：180 份新舊文字一字不差；注音考卷在版面整理也只差在 √ 變成算式、欄位裡的下標
+  - 各類抽 60 個丟給「檢查算式」的 Nemeth 轉換都轉得出來
 
 ## 還沒做
 - 符號字型（`w:sym`，Wingdings 的 √ 等）

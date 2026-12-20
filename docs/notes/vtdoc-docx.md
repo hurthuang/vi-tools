@@ -70,6 +70,7 @@
 - 不限制：不寫 documentProtection（`opt.lock: 'none'`，舊的 `false` 也算）。
 - 選項記在 localStorage `vi-ly-docx-lock`（readOnly／password／none），密碼不記；選密碼但沒填會擋下來提示；關掉對話框焦點回「輸出 ▾」。
 - **Word 實測**（Microsoft 365，背景 Word COM）：不限制 ProtectionType −1；唯讀 3、Unprotect 不用密碼；密碼 `abc`、`視障123`、20 個字的英文：錯的密碼拒絕、對的密碼解開。
+- **Office 2024**（Word 16.0.17932，Standard2024Volume，另一台背景 Word COM，2026-12-20）：同一組 5 份檔案結果完全一樣，開檔沒有修復提示。
 
 - 從瀏覽器下載的題目檔有「來自網路」的標記，Word 用**受保護的檢視**開（也是唯讀），NVDA 照樣讀；學生不用按「啟用編輯」。
 
