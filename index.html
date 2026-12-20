@@ -956,6 +956,13 @@
       try { pf.contentWindow.postMessage({ type: 'haodian-text', from: 'layout', name: e.data.name, text: e.data.text, vtdoc: e.data.vtdoc }, location.origin); } catch (ex) {}
       return;
     }
+    // 版面整理 → 文字轉點字：切分頁，轉交中繼檔（只收同一個網站的框架）
+    if (e.data && e.data.type === 'sendToBtVtdoc' && e.origin === location.origin) {
+      switchTo('frame-bt');
+      var bf = document.getElementById('frame-bt');
+      try { bf.contentWindow.postMessage({ type: 'vtdoc-open', from: 'layout', name: e.data.name, vtdoc: e.data.vtdoc }, location.origin); } catch (ex) {}
+      return;
+    }
     // 文字辨識 → 數學點字：切分頁，把 LaTeX（\( \) 包著）放進 LaTeX 輸入框（只收同一個網站的框架）
     if (e.data && e.data.type === 'sendToNc' && e.origin === location.origin) {
       switchTo('frame-nc');

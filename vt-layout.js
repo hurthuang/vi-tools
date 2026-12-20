@@ -1944,6 +1944,32 @@
     status('打開朗讀與音檔中…');
   }
 
+  // 送到文字轉點字：帶中繼檔過去，文字轉點字照開中繼檔的做法轉（算式、讀音、手改點字都在中繼檔裡）。
+  // 在首頁的框架裡：請首頁切到「文字轉點字」分頁再轉交；單獨開這頁：開新分頁，等它回 vitools-ready 再送
+  function sendBt() {
+    if (!V) return;
+    const name = baseName() + '.vtdoc.html', html = serializeNow();
+    let inHome = false;
+    try { inHome = window.parent !== window && !!window.parent.document.getElementById('frame-bt'); } catch (e) {}
+    if (inHome) {
+      window.parent.postMessage({ type: 'sendToBtVtdoc', name, vtdoc: html }, location.origin);
+      status('已送到文字轉點字');
+      return;
+    }
+    const w = window.open('braille-translate.htm#from=layout', '_blank');
+    if (!w) { status('瀏覽器擋住了新分頁，請先「存回中繼檔」，再到文字轉點字開啟'); return; }
+    const t = setTimeout(() => { window.removeEventListener('message', on); status('文字轉點字沒有回應，請先「存回中繼檔」，再到文字轉點字開啟'); }, 30000);
+    function on(e) {
+      if (e.source !== w || !e.data || e.data.type !== 'vitools-ready') return;
+      clearTimeout(t);
+      window.removeEventListener('message', on);
+      w.postMessage({ type: 'vtdoc-open', from: 'layout', name, vtdoc: html }, location.origin);
+      status('已送到文字轉點字（新分頁）');
+    }
+    window.addEventListener('message', on);
+    status('打開文字轉點字中…');
+  }
+
   function addNew() {
     endEdit();
     snap();
@@ -2339,7 +2365,7 @@
     $('ly-dragmode').hidden = pick || !(sv && sv.has());
     $('ly-ov').classList.toggle('pick', pick);
   }
-  // 輸出選單（存成 .txt、複製全部文字、送到朗讀與音檔）
+  // 輸出選單（送到朗讀與音檔、送到文字轉點字、存成題目檔、存成 .txt、複製全部文字）
   function initOutMenu() {
     const btn = $('ly-out'), menu = $('ly-out-menu');
     const close = (focus) => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (focus) btn.focus(); };
@@ -2476,6 +2502,7 @@
     initDocxDialog();
     $('ly-copy').addEventListener('click', copyText);
     $('ly-send').addEventListener('click', sendP2a);
+    $('ly-sendbt').addEventListener('click', sendBt);
     ['ly-hrow', 'ly-hcol'].forEach(id => $(id).addEventListener('change', e => {
       const b = blocks[cur]; if (!b || b.type !== 'table') return;
       const k = id === 'ly-hrow' ? 'hrow' : 'hcol';

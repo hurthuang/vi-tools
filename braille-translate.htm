@@ -264,6 +264,9 @@
             border-bottom: 1px solid #eee; width: 100%; 
             text-align: center; margin-bottom: 6px; padding-bottom: 2px;
         }
+        /* 算式：MathJax 畫出來的（SVG），比國字大一點，分數、上下標才看得清楚 */
+        .token-text.tt-math { font-size: calc(var(--base-font-size) * 0.8 * var(--dual-scale, 1)); white-space: nowrap; }
+        .token-text.tt-math mjx-container { margin: 0 !important; }
         .token-braille {
             font-size: calc(var(--base-font-size) * var(--braille-scale));
             line-height: 1; color: #1a1a1a;
@@ -590,6 +593,13 @@
                 <option value="1.8">大</option>
                 <option value="2.2">特大</option>
             </select>
+            <span id="math-show-w" hidden>
+                <label for="math-show" style="margin:0 0 0 10px;display:inline;font-weight:bold;">算式顯示：</label>
+                <select id="math-show" title="雙視校對區的算式：用 MathJax 畫出來（NVDA 可以念成數學），或顯示 LaTeX 原文（找原文寫錯的地方）">
+                    <option value="render">畫出來</option>
+                    <option value="latex">LaTeX 原文</option>
+                </select>
+            </span>
         </div>
         <div class="control-item">
             <strong>格式：</strong>
@@ -4725,6 +4735,9 @@ function renderParallelView(tokens) {
     if (zhEdLeg)    zhEdLeg.style.display    = hasZhEdited ? '' : 'none';
     const view = document.getElementById('parallel-view');
     view.innerHTML = '';
+    const hasMath = tokens.some(t => t.isMath);
+    document.getElementById('math-show-w').hidden = !hasMath;
+    const drawMath = hasMath && document.getElementById('math-show').value === 'render';
 
     // 行數：每遇到一個斷行（自動換行或原文換行）就是點字的下一行；
     // 空行不畫標示，但照樣算一行，跟點字輸出的行數對得起來
@@ -4785,7 +4798,10 @@ function renderParallelView(tokens) {
             const zyAttrs = ` data-ctxkey="${escHtml(t.ctxKey)}" data-char="${escHtml(t.text)}" data-bpmf="${escHtml(zy)}" title="點擊修正「${escHtml(t.text)}」注音"`;
             zyHtml = `<div class="token-zhuyin zh-py-clickable"${zyAttrs}>${_zyToneHtml(zy || '－')}</div>`;
         }
-        g.innerHTML = `<div class="token-text">${escHtml(t.text)}</div>`
+        const tex = t.isMath ? t.text.slice(2, -2).trim() : '';
+        g.innerHTML = (drawMath && t.isMath
+                        ? `<div class="token-text tt-math" data-tex="${escHtml(tex)}">${escHtml(t.text)}</div>`
+                        : `<div class="token-text">${escHtml(t.text)}</div>`)
                     + `<div class="${brlCls}"${brlAttrs}>${escHtml(dispB)}</div>`
                     + zyHtml;
         if (needLineNo) {
@@ -4830,8 +4846,57 @@ function renderParallelView(tokens) {
                 parallelJumpToOffset(s, e);
             });
         }
+        if (t.isMath) g.title = tex + '\n（點擊跳至輸入區對應位置）';
 
         view.appendChild(g);
+    });
+    if (drawMath) _btMathPaint(view);
+}
+
+// ── 雙視校對區的算式用 MathJax 畫成 SVG（有算式才載入；桌面版內附 tex-svg.js，離線也能畫）──
+// 同一個算式只畫一次（輸入一改，雙視區就整個重畫），之後複製。SVG 不用外部字型與樣式，
+// 匯出雙視 HTML 也照樣看得到；附的 MathML（assistive-mml）讓 NVDA 念成數學
+const _btMathSvg = { cache: new Map(), loading: null, failed: '' };
+function _btMathJaxLoad() {
+    if (_btMathSvg.loading) return _btMathSvg.loading;
+    _btMathSvg.loading = new Promise((resolve, reject) => {
+        if (!window.MathJax) window.MathJax = {
+            loader: { load: ['[tex]/mhchem', '[tex]/unicode'] },
+            tex: { packages: { '[+]': ['mhchem', 'unicode'] },
+                   macros: { ratio: ['\\mathrel{\\unicode{x2236}}', 0], proportion: ['\\mathrel{\\unicode{x2237}}', 0] } },
+            svg: { fontCache: 'local' },
+            startup: { typeset: false }
+        };
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js';
+        s.onload = () => MathJax.startup.promise.then(() => {
+            const css = MathJax.svgStylesheet();
+            css.id = 'bt-mathjax-css';
+            document.head.appendChild(css);
+            resolve();
+        }, reject);
+        s.onerror = () => reject(new Error('MathJax 載入失敗（需要網路連線）'));
+        document.head.appendChild(s);
+    }).catch(e => { _btMathSvg.failed = e.message; throw e; });
+    return _btMathSvg.loading;
+}
+function _btMathPaint(view) {
+    const cells = view.querySelectorAll('.tt-math[data-tex]');
+    if (!cells.length || _btMathSvg.failed) return;
+    if (!(window.MathJax && MathJax.tex2svg && document.getElementById('bt-mathjax-css'))) {
+        _btMathJaxLoad().then(() => _btMathPaint(document.getElementById('parallel-view')), () => {});
+        return;
+    }
+    cells.forEach(c => {
+        const tex = c.dataset.tex;
+        let node = _btMathSvg.cache.get(tex);
+        if (!node) {
+            try { node = MathJax.tex2svg(tex, { display: false }); } catch (e) { return; }
+            _btMathSvg.cache.set(tex, node);
+        }
+        c.textContent = '';
+        c.appendChild(node.cloneNode(true));
+        delete c.dataset.tex;
     });
 }
 
@@ -5118,6 +5183,8 @@ async function downloadParallelHtml() {
         .token-group{display:inline-flex;flex-direction:column;align-items:center;padding:5px;
           border:1px solid #a5d6a7;background:#f1f8e9;border-radius:4px;margin:3px}
         .token-text{font-size:${fs*.6*ds}px;color:#388e3c;border-bottom:1px solid #c8e6c9;width:100%;text-align:center}
+        .token-text.tt-math{font-size:${fs*.8*ds}px;white-space:nowrap}
+        ${(document.getElementById('bt-mathjax-css') || {}).textContent || ''}
         .token-braille{font-size:${fs*1.3}px;color:#2e7d32}
         .token-zhuyin{font-size:${fs*.5*ds}px;line-height:1.3;color:#6a1b9a;border-top:1px dashed #eee;width:100%;text-align:center;margin-top:6px;padding-top:3px}
         .zy-tone{font-size:1.6em;font-weight:900;color:#311b92;line-height:.8;vertical-align:-.1em}
@@ -5175,6 +5242,18 @@ document.getElementById('font-size-slider').addEventListener('input', e=>{
     sel.addEventListener('change', () => {
         apply(sel.value);
         try { localStorage.setItem(KEY, sel.value); } catch (e) {}
+    });
+})();
+// 算式顯示（畫出來／LaTeX 原文）：記在這台電腦的瀏覽器
+(function() {
+    const KEY = 'vi-bt-math-show';
+    const sel = document.getElementById('math-show');
+    let saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved && [...sel.options].some(o => o.value === saved)) sel.value = saved;
+    sel.addEventListener('change', () => {
+        try { localStorage.setItem(KEY, sel.value); } catch (e) {}
+        if (window._lastTokens) renderParallelView(window._lastTokens);
     });
 })();
 document.getElementById('input-text').addEventListener('input', function() {
@@ -5654,6 +5733,20 @@ window.addEventListener('message', function(e) {
     }
 });
 
+// 版面整理 → 文字轉點字：收中繼檔，照開中繼檔的做法轉（只收同一個網站：首頁轉交，或開這頁的版面整理）
+window.addEventListener('message', function(e) {
+    const d = e.data;
+    if (!d || d.type !== 'vtdoc-open' || e.origin !== location.origin || typeof d.vtdoc !== 'string') return;
+    const fromHome = window.parent !== window && e.source === window.parent;
+    const fromOpener = window.opener && e.source === window.opener;
+    if (!fromHome && !fromOpener) return;
+    const open = () => {
+        try { btVtdocOpen(d.vtdoc, String(d.name || '版面整理.vtdoc.html')); }
+        catch (err) { alert('無法載入中繼檔：' + err.message); }
+    };
+    if (window.vitoolsVtdoc) open(); else window.addEventListener('load', open, { once: true });
+});
+
 loadRules();
 
 </script>
@@ -5661,6 +5754,14 @@ loadRules();
 <script src="vtdoc.js"></script>
 <script src="shared.js"></script>
 <script src="desktop-audio.js"></script>
+<script>
+// 單獨開的版面整理用 window.open 打開這頁（#from=layout）：載入好了回 vitools-ready，它再送中繼檔
+window.addEventListener('load', function() {
+    if (window.opener && /(^|[#&])from=layout(&|$)/.test(location.hash)) {
+        try { window.opener.postMessage({ type: 'vitools-ready', page: 'braille-translate' }, location.origin); } catch (err) { /* 開這頁的視窗已經關了 */ }
+    }
+});
+</script>
 <script src="brl-reading-data.js"></script>
 <script src="brl-reading.js"></script>
 <script src="lang-segments.js"></script>
