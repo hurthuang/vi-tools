@@ -94,3 +94,10 @@
 ## 還沒做
 - 符號字型（`w:sym`，Wingdings 的 √ 等）
 - 圖片位置標記、.doc 提示
+
+## 文字轉點字直接開 Word 也轉算式（2026-12-20）
+
+- braille-translate.htm `_btOpenDocx`：開 .docx 時先用 `vitoolsVtdocBuild.fromFiles`（vtdoc-build.js，用到才載入）做成中繼檔，裡面有 `vt-math` 才走這條路：再做版面整理開檔時同樣的 `splitMathEls`（像算式的文字、選項標記、撇號…），`serialize` 後交給 `btVtdocOpen`（提示列寫「Word 檔「…」：N 個算式轉成 Nemeth」，可以存回中繼檔）。沒有算式或轉換失敗就照原本 `handleOpenFile` 開，一般文章的結果不變。
+- 跟「版面整理開 Word → 送到文字轉點字」結果相同（demo 114、115 兩份輸入框一字不差）。
+- 順便修：算式裡直接打的 × ÷、全形的括號數字負號（（－3）、２），數學點字轉換不認得、原樣留在點字裡；`_btMathBraille` 轉換前先換成 `\times` `\div` 與半形（＃＄％＆＼＾＿｛｜｝～ 不換）。Word 數學式的全形括號（`m:begChr`「（」）在 omml-tex.js `delim` 換成半形，原本寫成 `\left（`，MathJax 畫不出來、`splitMathEls` 也在那裡把算式拆開；73 份 Word 考卷算式數、錯誤數不變，7 份注音考卷錯誤 7→0。
+- 測試：docx-zy 7 份、demo 9 份直接開，點字裡剩下的非點字只有原卷的作答格 ○、〈〉、✴ 這類文字符號；沒有算式的 2 份照原本方式開。

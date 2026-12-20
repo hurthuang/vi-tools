@@ -3364,7 +3364,11 @@ function _btMathEngine() {
 function _btMathBraille(tex) {
     if (_btMath.hand.has(tex)) return { brl: _btMath.hand.get(tex), hand: true };
     if (!_btMath.win) { _btMathEngine(); return _btMath.failed ? { err: _btMath.failed } : null; }
-    try { return { brl: _btMath.win.asc2brl(_btMath.win.latexToNemethAsc(tex)) }; }
+    // Word 數學式裡直接打的 × ÷（不是 \times \div）、全形的括號數字負號（（－3）），數學點字轉換不認得，
+    // 會原樣留在點字裡：先換成 \times \div 與半形（＃＄％＆＼＾＿｛｜｝～ 是 LaTeX 的特殊字元，不換）
+    const t2 = tex.replace(/×/g, '\\times ').replace(/÷/g, '\\div ')
+        .replace(/[\uFF01\uFF02\uFF07-\uFF3B\uFF3D\uFF40-\uFF5A]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    try { return { brl: _btMath.win.asc2brl(_btMath.win.latexToNemethAsc(t2)) }; }
     catch (e) { return { err: e.message || String(e) }; }
 }
 
@@ -5576,9 +5580,31 @@ function btHandleOpenFile(event) {
         };
         reader.readAsText(file, 'UTF-8');
         event.target.value = '';
+    } else if (/\.docx$/i.test(file.name)) {
+        event.target.value = '';
+        _btOpenDocx(file);
     } else {
         handleOpenFile(event, 'input-text', render);
     }
+}
+
+// Word 檔有算式（Word 數學式、MathType、EQ 欄位）：照版面整理開 Word 的做法做成中繼檔（vtdoc-build.js，
+// 再做同樣的算式整理 splitMathEls），用開中繼檔的方式轉，算式轉成 Nemeth；之後可以存回中繼檔、到版面整理接著排。
+// 沒有算式（或轉換失敗）就照原本的做法開，一般文章的結果不變
+async function _btOpenDocx(file) {
+    const plain = () => handleOpenFile({ target: { files: [file], value: '' } }, 'input-text', render);
+    let r = null;
+    try {
+        if (!window.vitoolsVtdocBuild) await loadScript('vtdoc-build.js');
+        r = await vitoolsVtdocBuild.fromFiles([file]);
+    } catch (e) { console.warn('Word 檔的算式轉不成，照一般文字開', e); }
+    if (!r || !/class="vt-math/.test(r.html)) { plain(); return; }
+    try {
+        const v = vitoolsVtdoc.parse(r.html);
+        vitoolsVtdoc.splitMathEls(v.doc.querySelector('main') || v.doc.body);
+        const html = vitoolsVtdoc.serialize(v, '文字轉點字', r.note);
+        btVtdocOpen(html, r.name, { docx: file.name, math: (html.match(/class="vt-math/g) || []).length });
+    } catch (e) { console.warn('Word 檔的算式轉不成，照一般文字開', e); _btVtdoc = null; _btVtdocBar(''); plain(); }
 }
 
 // ════════════════════════════════════════════════════════════
@@ -5588,11 +5614,12 @@ function btHandleOpenFile(event) {
 // ════════════════════════════════════════════════════════════
 let _btVtdoc = null;   // { v, t（開啟時的純文字與行對應）, name }
 
-function btVtdocOpen(html, name) {
+// opt.docx：從 Word 檔做的（_btOpenDocx），提示列說是 Word 檔、算式幾個
+function btVtdocOpen(html, name, opt) {
     const v = vitoolsVtdoc.parse(html);
     if (!v) throw new Error('不是中繼檔');
     const t = vitoolsVtdoc.toText(v, { scores: 'block' });
-    _btVtdoc = { v, t, name };
+    _btVtdoc = { v, t, name, docx: opt && opt.docx, mathN: opt && opt.math };
     const mb = vitoolsVtdoc.mathBrl(v);
     _btMath.hand = mb.hand; _btMath.stale = mb.stale; _btMath.version++;
     const sb = vitoolsVtdoc.scoreBrl(v);
@@ -5603,7 +5630,7 @@ function btVtdocOpen(html, name) {
     _btZhEditsVersion++;
     render();
     if (!mcbReady) {  // 注音引擎還在載入：讀音等它好了再套
-        _btVtdocBar(`中繼檔「${vitoolsVtdoc.title(v) || name}」，注音引擎載入中，讀音稍後套用…`);
+        _btVtdocBar(_btVtdocHead(v, name) + '，注音引擎載入中，讀音稍後套用…');
         const wait = setInterval(() => { if (mcbReady && _btVtdoc && _btVtdoc.v === v) { clearInterval(wait); _btVtdocReadings(v, name); } }, 300);
         return;
     }
@@ -5622,13 +5649,19 @@ function _btVtdocReadings(v, name) {
     render();
     btSaveSession();
     const st = _btMath.stale;
-    _btVtdocBar(`中繼檔「${vitoolsVtdoc.title(v) || name}」` + (n ? `，讀音修正 ${n} 個` : '') + (bad ? `（${bad} 個讀音看不懂，沒有套用）` : '') +
+    _btVtdocBar(_btVtdocHead(v, name) + (n ? `，讀音修正 ${n} 個` : '') + (bad ? `（${bad} 個讀音看不懂，沒有套用）` : '') +
         (_btMath.hand.size ? `，算式手改點字 ${_btMath.hand.size} 個` : '') +
         (_btVtdoc && _btVtdoc.score && _btVtdoc.score.total ? `，譜例 ${_btVtdoc.score.total} 塊（點字樂譜 ${_btVtdoc.score.hand.size} 塊` +
             (_btVtdoc.score.draft ? `；${_btVtdoc.score.draft} 塊是辨識草稿，還沒在音樂點字確認，先標［譜例］` : '') +
             (_btVtdoc.score.stale ? `；${_btVtdoc.score.stale} 塊的點字是舊的（音符後來改過），先標［譜例］，請回音樂點字重存` : '') + '）' : '') +
         (st.length ? `。⚠ ${st.length} 個算式的手改點字是舊的（算式後來改過），改用自動轉的：${st.slice(0, 3).join('、')}${st.length > 3 ? '…' : ''}` : '') +
-        '。改字、修正讀音後按「存回中繼檔」' + (_btVtdoc && _btVtdoc.score && _btVtdoc.score.total ? '（譜例在這裡改不會存回，要到音樂點字改）' : '') + '。');
+        '。改字、修正讀音後按「存回中繼檔」' + (_btVtdoc && _btVtdoc.docx ? `（存成 ${name}，也可以到版面整理接著排）` : '') +
+        (_btVtdoc && _btVtdoc.score && _btVtdoc.score.total ? '（譜例在這裡改不會存回，要到音樂點字改）' : '') + '。');
+}
+function _btVtdocHead(v, name) {
+    if (_btVtdoc && _btVtdoc.docx)
+        return `Word 檔「${_btVtdoc.docx}」：${_btVtdoc.mathN} 個算式轉成 Nemeth（照版面整理開 Word 的做法分段，請對照原檔檢查）`;
+    return `中繼檔「${vitoolsVtdoc.title(v) || name}」`;
 }
 
 function _btVtdocBar(msg) {

@@ -165,8 +165,10 @@
 
   function delim(el) {
     const pr = child(el, 'dPr');
-    const beg = pr && child(pr, 'begChr') ? val(child(pr, 'begChr')) ?? '' : '(';
-    const end = pr && child(pr, 'endChr') ? val(child(pr, 'endChr')) ?? '' : ')';
+    // 全形括號（（－3）、｜x｜）當成半形：不然寫成 \left（ 畫不出來，算式也會在全形括號那裡被拆開
+    const half = c => ({ '（': '(', '）': ')', '［': '[', '］': ']', '｛': '{', '｝': '}', '｜': '|' })[c] || c;
+    const beg = half(pr && child(pr, 'begChr') ? val(child(pr, 'begChr')) ?? '' : '(');
+    const end = half(pr && child(pr, 'endChr') ? val(child(pr, 'endChr')) ?? '' : ')');
     const sep = pr && child(pr, 'sepChr') ? val(child(pr, 'sepChr')) ?? '' : '|';
     const es = kids(el).filter(c => tag(c) === 'e');
     // 只有一個矩陣：cases、pmatrix…
