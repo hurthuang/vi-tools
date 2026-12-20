@@ -363,7 +363,13 @@ let wordOle = null;   // MathType 物件 r:id → LaTeX（docxXmlToText 的 { ol
 const EQ_UP = '\u0001', EQ_UP_END = '\u0002', EQ_DN = '\u0005', EQ_DN_END = '\u0006';   // \s\up／\s\do 內容的記號（\o 裡的 \s\up 是注音，丟掉）
 const EQ_RUP = '\u000e', EQ_RDN = '\u000f', EQ_R_END = '\u0007';                     // 欄位碼裡用 Word 上標／下標排的字（\o 不丟）
 const EQ_ROW = '\u0010', EQ_COL = '\u0011', EQ_ARR_END = '\u0012';                     // \a 的列（\b 收成 cases）
-const EQ_BAR = /^[¯‾￣＿_－―─]+$/, EQ_ARC = /^[︵⌒⁀]+$/, EQ_BLANK = /^[\s\u3000]*$/;
+const EQ_BAR = /^[¯‾￣＿_－―─]+$/, EQ_ARC = /^[︵⌒⁀]+$/, EQ_ARROW = /^[－\-−―─]*[→⇀]$/, EQ_BLANK = /^[\s\u3000]*$/;
+// \o 裡用 \s\up 把 ︵、¯、－→ 往上移疊在字母上（弧、線段、射線）：整個參數只是這種符號時取出來，不當注音丟掉（同 nemethWord eqfield.py）
+function eqLifted(a) {
+    const m = new RegExp('^\\s*' + EQ_UP + '([^' + EQ_UP_END + ']*)' + EQ_UP_END + '\\s*$').exec(a);
+    if (m) { const t = m[1].trim(); if (EQ_BAR.test(t) || EQ_ARC.test(t) || EQ_ARROW.test(t)) return t; }
+    return a;
+}
 function evalWordEq(instr) {
     let tex = false;
     const s = instr.replace(/^\s*eq\b/i, '').replace(/\\\*\s*("[^"]*"|\S+)/g, '');
@@ -409,6 +415,7 @@ function evalWordEq(instr) {
         }
         switch (name[1].toLowerCase()) {
             case 'o': {
+                if (wordEqMath) args.forEach((x, k) => { args[k] = eqLifted(x); });
                 const plain = args.map(a => noScript(a).trim()).filter(Boolean);
                 const shape = plain.findIndex(a => /^[○◯]$/.test(a));
                 const num = plain.length === 2 && shape >= 0 ? +plain[1 - shape] : 0;
@@ -418,12 +425,12 @@ function evalWordEq(instr) {
                     const keep = all.filter(a => !EQ_BLANK.test(a));
                     if (keep.length === 1 && all.length >= 2) return keep[0].trim();   // \o\ac(　,\F(1,2))：空白疊字只是外框
                     if (plain.length === 2) {
-                        const k = plain.findIndex(a => EQ_BAR.test(a) || EQ_ARC.test(a));
-                        const body = plain[1 - k];
-                        if (k >= 0 && body && /^[A-Za-z0-9′'\s\u0003\u0004\\{}^_]+$/.test(body) && /[A-Za-z0-9]/.test(body)) {
+                        const k = plain.findIndex(a => EQ_BAR.test(a) || EQ_ARC.test(a) || EQ_ARROW.test(a));
+                        const body = k >= 0 ? plain[1 - k].replace(new RegExp('[' + EQ_DN + EQ_DN_END + ']', 'g'), '') : '';
+                        if (k >= 0 && body && /^[A-Za-z0-9′'\s\u0003\u0004\u000e\u000f\u0007\\{}^_]+$/.test(body) && /[A-Za-z0-9]/.test(body)) {
                             tex = true;
                             const b = unmark(body).replace(/\s+/g, '').replace(/′/g, "'");
-                            return EQ_BAR.test(plain[k]) ? '\\overline{' + b + '}' : '\\overset{\\frown}{' + b + '}';
+                            return (EQ_BAR.test(plain[k]) ? '\\overline{' : EQ_ARROW.test(plain[k]) ? '\\overrightarrow{' : '\\overset{\\frown}{') + b + '}';
                         }
                     }
                 }

@@ -1,5 +1,6 @@
-// MathType 數學式（Word 檔裡的 OLE 物件 Equation.DSMT，MTEF 5）→ MathML → LaTeX
-// 從 NVDA-mathTypeReader 的 mtconv（cfb.py、mtef.py、tomathml.py，同一位作者）改寫成 JavaScript，MathML 一字不差；
+// MathType 數學式（Word 檔裡的 OLE 物件 Equation.DSMT，MTEF 5）與 Microsoft 方程式 3.0（Equation.3，MTEF 3）→ MathML → LaTeX
+// 從 nemethWord 的 mtconv（cfb.py、mtef.py、tomathml.py，同一位作者）改寫成 JavaScript，MathML 一字不差（兩邊要一起改）；
+// 方程式 3.0 的讀法與對照見 nemethWord docs/notes/equation3.md；
 // LaTeX 走 mathml-omml.js（MathML → Word 數學式）再 omml-tex.js（Word 數學式 → LaTeX），跟 Word 方程式同一套寫法。
 // 版面整理開 Word 檔時用（vtdoc-build.js）；docs/notes/docx-exam.md
 (function (root) {
@@ -177,8 +178,128 @@
     }
   };
 
+  // ── MTEF 3（Microsoft 方程式 3.0）：記錄的第一個位元組低 4 位元是類型、高 4 位元是選項；讀完整理成 MTEF 5 的寫法 ──
+  // 格式參考 LibreOffice starmath/source/mathtype.cxx（MPL-2.0）的讀法，樣板與變化碼用 3,200 個考卷裡的物件對過
+  const X_LMOVE = 0x80, X_AUTO = 0x10, X_EMBELL = 0x20, X_NULL = 0x10;
+  function Reader3(data) { this.d = data; this.p = 0; }
+  Reader3.prototype = Object.create(Reader.prototype);
+  Reader3.prototype.record = function () {
+    const tag = this.u8(), t = tag & 0x0F, o = tag & 0xF0;
+    if (t === END) return null;
+    if (o & X_LMOVE && t >= LINE && t <= EMBELL) this.nudge();
+    if (t === LINE) {
+      const n = node('line');
+      if (o & X_NULL) n.attrs.null = true; else n.children = this.records();
+      return n;
+    }
+    if (t === CHAR) {
+      const n = node('char', o & X_AUTO ? OPT_CHAR_FUNC_START : 0);
+      n.attrs.typeface = (this.u8() + 128) & 0xFF;
+      n.attrs.mtcode = this.u16();
+      if (o & X_EMBELL) n.attrs.embell = this.records().filter(e => e.kind === 'embell').map(e => e.attrs.embell);
+      return n;
+    }
+    if (t === TMPL) {
+      const n = node('tmpl');
+      n.attrs.selector = this.u8(); n.attrs.variation = this.u8(); n.attrs.topt = this.u8();
+      n.children = this.records();
+      return n;
+    }
+    if (t === PILE) {
+      const n = node('pile');
+      n.attrs.halign = this.u8(); n.attrs.valign = this.u8();
+      n.children = this.records();
+      return n;
+    }
+    if (t === MATRIX) {
+      const n = node('matrix');
+      n.attrs.valign = this.u8(); n.attrs.h_just = this.u8(); n.attrs.v_just = this.u8();
+      const rows = this.u8(), cols = this.u8();
+      n.attrs.rows = rows; n.attrs.cols = cols;
+      this.p += Math.floor(((rows + 1) * 2 + 7) / 8) + Math.floor(((cols + 1) * 2 + 7) / 8);   // 每列、每欄的格線
+      n.children = this.records();
+      return n;
+    }
+    if (t === EMBELL) { const n = node('embell'); n.attrs.embell = this.u8(); return n; }
+    if (t === RULER) { this.ruler(); return false; }
+    if (t === 8) { this.u8(); this.u8(); this.stringz(); return false; }   // 字型：字體、樣式、名稱
+    if (t === SIZE || (t >= FULL && t <= SUBSYM)) { this.p--; return Reader.prototype.record.call(this); }
+    throw new Error('MTEF 3 不認得的記錄 ' + t + '（位置 ' + (this.p - 1) + '）');
+  };
+
+  // MTEF 3 的樣板選擇碼（跟 MTEF 5 不一樣，多了 5 種區間括號）→ MTEF 5
+  const T3 = {
+    CEILING: 7, LBLB: 8, RBRB: 9, RBLB: 10, LBRP: 11, LPRB: 12, ROOT: 13, FRACT: 14, SCRIPT: 15, UBAR: 16, OBAR: 17,
+    LARROW: 18, RARROW: 19, BARROW: 20, SINT: 21, TSINT: 26, UHBRACE: 27, LHBRACE: 28, SUM: 29, IINTER: 38, LIM: 39,
+    LDIV: 40, SLFRACT: 41, LSCRIPT: 44, DIRAC: 45, UARROW: 46, OARROW: 47, OARC: 48
+  };
+  const INTERVAL3 = { 8: '[[', 9: ']]', 10: '][', 11: '[)', 12: '(]' };
+  // Σ∏∐∪∩ 與行內版本（行內：上下限放右邊）
+  const BIGOP3 = { 29: [16, true], 30: [16, false], 31: [17, true], 32: [17, false], 33: [18, true], 34: [18, false], 35: [19, true], 36: [19, false], 37: [20, true], 38: [20, false] };
+  const slots3 = n => n.children.filter(c => c.kind === 'line' || c.kind === 'pile');
+  const filled3 = s => !!s && !s.attrs.null && s.children.length > 0;
+  const limits3 = subs => (subs.length > 1 && filled3(subs[1]) ? 0x10 : 0) | (subs.length > 2 && filled3(subs[2]) ? 0x20 : 0);
+  const charNode = (face, ch) => { const c = node('char'); c.attrs.typeface = face; c.attrs.mtcode = ch.codePointAt(0); return c; };
+
+  function fix3(nodes) {
+    for (const n of nodes) {
+      fix3(n.children);
+      if (n.kind === 'char') {
+        let c = n.attrs.mtcode;
+        if (c >= 0xEB00 && c <= 0xEB08) c = c - 0xEB00 + 0xEF00;   // 空白
+        else if (c === 0xEC07 || c === 0xEC08) c = 0x7C;          // 可伸縮的直線
+        if (c >= 0xFF01 && c <= 0xFF5E) {
+          // 用中文輸入法打的全形＋－＝（）１２：換成半形（－ 換 −），不是字母的不當文字
+          c = c === 0xFF0D ? 0x2212 : c - 0xFEE0;
+          const ch = String.fromCodePoint(c), tf = n.attrs.typeface;
+          if (tf === 1 || tf === 12 || tf > 24) n.attrs.typeface = /\d/.test(ch) ? 8 : /\p{L}/u.test(ch) ? 1 : 6;
+        } else if (c === 0x3000) c = 0xEF02;
+        n.attrs.mtcode = c;
+      } else if (n.kind === 'tmpl') fixTemplate3(n);
+    }
+  }
+
+  function fixTemplate3(n) {
+    const sel = n.attrs.selector, v = n.attrs.variation, subs = slots3(n), a = n.attrs;
+    const set = (s, vv) => { a.selector = s; a.variation = vv; };
+    if (sel <= T3.CEILING) a.variation = v === 0 ? 3 : v & 3;   // 括號：0 兩邊都有、1 只有左邊、2 只有右邊
+    else if (INTERVAL3[sel]) {
+      set(9, 3);
+      if (!n.children.some(c => c.kind === 'char')) for (const ch of INTERVAL3[sel]) n.children.push(charNode(22, ch));
+    } else if (sel === T3.ROOT) set(10, subs.length > 1 && filled3(subs[1]) ? v & 1 : 0);   // 根指數空著當平方根
+    else if (sel === T3.FRACT) set(11, 0);
+    else if (sel === T3.SLFRACT) set(11, 6);
+    else if (sel === T3.SCRIPT || sel === T3.LSCRIPT) set(v === 0 ? 28 : v === 1 ? 27 : 29, sel === T3.LSCRIPT ? 1 : 0);   // 0 上標、1 下標、2 都有
+    else if (sel === T3.UBAR || sel === T3.OBAR) {
+      set(sel === T3.UBAR ? 12 : 13, v & 1);
+      // 樣板裡多出來的字元（考卷裡有 \overline{A}B 這種寫法）放回第一個子物件
+      const extra = n.children.filter(c => c.kind === 'char');
+      if (extra.length && subs.length) { n.children = n.children.filter(c => c.kind !== 'char'); delete subs[0].attrs.null; subs[0].children.push(...extra); }
+    } else if (sel >= T3.LARROW && sel <= T3.BARROW) {
+      // 箭頭上面（變化碼 1：下面）寫字，化學反應式常用
+      a.selector = 14;
+      if (!n.children.some(c => c.kind === 'char')) n.children.push(charNode(22, sel === T3.LARROW ? '←' : sel === T3.RARROW ? '→' : '↔'));
+      if (v & 1) { const nl = node('line'); nl.attrs.null = true; n.children.unshift(nl); a.variation = 8; } else a.variation = 4;
+    } else if (sel === T3.OARROW || sel === T3.UARROW) set(31, (v === 2 ? 3 : 0) | (sel === T3.UARROW ? 4 : 0));   // 1 →（射線）、2 ↔（直線）
+    else if (sel === T3.OARC) set(34, 0);
+    else if (sel >= T3.SINT && sel <= T3.TSINT) set(15, ((sel - T3.SINT) % 3 + 1) | (sel >= 24 ? limits3(subs) : 0));
+    else if (BIGOP3[sel]) set(BIGOP3[sel][0], limits3(subs) | (BIGOP3[sel][1] ? 0x40 : 0));
+    else if (sel === T3.LIM) set(23, limits3(subs));
+    else if (sel === T3.UHBRACE || sel === T3.LHBRACE) set(24, sel === T3.UHBRACE ? 1 : 0);
+    else if (sel === T3.LDIV) a.selector = 26;
+    else if (sel === T3.DIRAC) set(30, 3);
+    else a.selector = 0xFF;   // 不認得：照順序放子物件
+  }
+
   function parseMtef(mtef) {
-    if (mtef[0] !== 5) throw new Error('MTEF 版本 ' + mtef[0] + '（只認得 5：MathType 5 以後）');
+    if (mtef[0] === 3) {
+      const r = new Reader3(mtef);
+      r.p = 5;   // 版本、平台、產品、產品版本、子版本
+      const records = r.records();
+      fix3(records);
+      return { inline: true, records };   // 沒有行內旗標；方程式 3.0 在考卷裡都是跟文字排在一起
+    }
+    if (mtef[0] !== 5) throw new Error('MTEF 版本 ' + mtef[0] + '（認得 5：MathType 5 以後、3：方程式 3.0）');
     const r = new Reader(mtef);
     r.p = 5;
     r.stringz();
@@ -261,6 +382,22 @@
         else if (n.kind === 'line') out.push(...this.line(n));
         i++;
       }
+      return this.prescripts(out);
+    },
+    // 前置上下標的 {BASE} 換成後面那一個；後面沒有東西（方程式 3.0 的 √((−4)²) 有人這樣打）就套在前面那個
+    prescripts(items) {
+      const out = [];
+      for (let k = 0; k < items.length; k++) {
+        const it = items[k];
+        if (it.kind === 'prescript' && k + 1 < items.length) { out.push(item(it.xml.replace('{BASE}', items[k + 1].xml), 'script')); k++; continue; }
+        if (it.kind === 'prescript' && out.length && Array.isArray(it.text)) {
+          const [sel, lo, hi] = it.text, base = this.takeBase(out);
+          out.push(item(sel === tmSUB ? `<msub>${base}${lo}</msub>` : sel === tmSUP ? `<msup>${base}${hi}</msup>` : `<msubsup>${base}${lo}${hi}</msubsup>`, 'script'));
+          continue;
+        }
+        // 前後都沒有東西（同位素 ²⁴₁₂ 做成一個算式、元素符號打在外面）：空的底數
+        out.push(it.kind === 'prescript' ? item(it.xml.replace('{BASE}', '<mrow></mrow>'), 'script') : it);
+      }
       return out;
     },
     text(n) {
@@ -327,7 +464,7 @@
       const sub = k => k < subs.length ? subs[k] : null;
       if (sel === tmSUB || sel === tmSUP || sel === tmSUBSUP) {
         const lo = sel !== tmSUP ? this.slot(sub(0)) : null, hi = sel !== tmSUB ? this.slot(sub(1)) : null;
-        if (v & 1) { out.push(item(`<mmultiscripts>{BASE}<mprescripts/>${lo || '<none/>'}${hi || '<none/>'}</mmultiscripts>`, 'prescript')); return; }
+        if (v & 1) { out.push(item(`<mmultiscripts>{BASE}<mprescripts/>${lo || '<none/>'}${hi || '<none/>'}</mmultiscripts>`, 'prescript', [sel, lo, hi])); return; }
         const base = this.takeBase(out);
         const xml = sel === tmSUB ? `<msub>${base}${lo}</msub>` : sel === tmSUP ? `<msup>${base}${hi}</msup>` : `<msubsup>${base}${lo}${hi}</msubsup>`;
         out.push(item(xml, 'script')); return;
@@ -420,6 +557,10 @@
       const lower = v & 0x10 && subs.length > 1 && !subs[1].attrs.null ? this.slot(subs[1]) : null;
       const upper = v & 0x20 && subs.length > 2 && !subs[2].attrs.null ? this.slot(subs[2]) : null;
       if (sel === tmLIM) {
+        // 有人用這個樣板做向量：上方（下方）只放一個組合字元 ⃑ → 換成一般字元、當重音（MathCAT 才認得）
+        const acc = x => { const m = /^<m[io][^>]*>(.)<\/m[io]>$/u.exec(x || ''); return m && COMBINING[m[1]] ? tok('mo', COMBINING[m[1]], { stretchy: 'true' }) : null; };
+        if (upper && !lower && acc(upper)) { out.push(item(`<mover accent='true'>${body}${acc(upper)}</mover>`, 'accent')); return; }
+        if (lower && !upper && acc(lower)) { out.push(item(`<munder accentunder='true'>${body}${acc(lower)}</munder>`, 'accent')); return; }
         if (lower && upper) out.push(item(`<munderover>${body}${lower}${upper}</munderover>`, 'bigop'));
         else if (lower) out.push(item(`<munder>${body}${lower}</munder>`, 'bigop'));
         else if (upper) out.push(item(`<mover>${body}${upper}</mover>`, 'bigop'));
@@ -498,7 +639,7 @@
   function oleToMathml(buf) {
     const streams = readStreams(buf);
     const eq = streams['Equation Native'];
-    if (!eq) throw new Error('不是 MathType 物件（沒有 Equation Native）');
+    if (!eq) throw new Error('不是 MathType、方程式 3.0 物件（沒有 Equation Native）');
     const hl = eq[0] | (eq[1] << 8);
     const { inline, records } = parseMtef(eq.subarray(hl));
     return convert(inline, records);
@@ -518,7 +659,7 @@
   async function texMap(zip, documentXml) {
     const ids = new Set();
     for (const m of documentXml.matchAll(/<o:OLEObject\b[^>]*>/g)) {
-      if (!/ProgID="Equation\.DSMT/.test(m[0])) continue;
+      if (!/ProgID="Equation\.(?:DSMT|3")/.test(m[0])) continue;
       const id = /r:id="([^"]+)"/.exec(m[0]);
       if (id) ids.add(id[1]);
     }

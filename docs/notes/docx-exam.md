@@ -57,19 +57,31 @@
 - Word 檔裡的 MathType 是 OLE 物件（`<o:OLEObject ProgID="Equation.DSMT4" r:id=…>`，`word/embeddings/oleObject*.bin`）；原本整個讀不到（學測、大考考古題幾乎都是 MathType）
 - `mathtype.js`（`window.vitoolsMathType`）：NVDA-mathTypeReader 的 mtconv（cfb.py 讀 OLE 複合文件、mtef.py 讀 MTEF 5、tomathml.py 轉 MathML）改寫成 JavaScript；LaTeX 走 `mathml-omml.js` → `omml-tex.js`，跟 Word 方程式同一套寫法
 - `vtdoc-build.js` 開 Word 時先用 `texMap(zip, xml)` 把所有 MathType 物件轉好（r:id → LaTeX），傳給 `docxXmlToText` 的 `{ ole }`；shared.js 走到 `OLEObject` 時寫 `\( \)`。沒有 MathType 的檔不載入 mathtype.js；轉不成的物件照舊沒有字（console 有警告）
-- 只認得 MTEF 5（MathType 5 以後，`Equation.DSMT4`）；舊的「方程式 3.0」（`Equation.3`，MTEF 3）還沒做
+- 只認得 MTEF 5（MathType 5 以後，`Equation.DSMT4`）；舊的「方程式 3.0」見下一節
 - omml-tex.js 為 MathType 加的：單獨的組合字元 U+20D1（MathType 的向量 ⇀）寫成 `\rightharpoonup`；一般文字字體裡只有數字、運算符號的（MathType 用文字字體打的「= 」「4」）當算式，等號前後的空方才對
 - 檢查（scratchpad 的 mt_port_check.py／.cjs、mt_tex.mjs、mt_compare.py）：
   - 115 學測數學 A、107 瑞豐段考、109 明華段考共 312 個 MathType 物件：JS 版跟 Python 版的 MathML 一字不差（312/312）
   - 跟 MathType 這條路（mtconv 的 MathML）比 MathCAT Nemeth：301/312 相同；不同的 11 個都是這邊比較對（向量 9 個：MathType 那條路點字裡留著 ⃑；等號用文字字體打的 2 個：等號前後沒有空方）
   - 版面整理真的開檔：學測數學 A 算式 5 → 203、107 段考 0 → 106、109 明華 191 → 199；Word 方程式那三組回歸數字不變
 
+## 方程式 3.0（2026-12-20）
+- 舊考卷的「Microsoft 方程式 3.0」（`Equation.3`）物件裡也是 `Equation Native`，格式是 MTEF 3。`mathtype.js` 的 `Reader3` 讀 MTEF 3，`fix3` 整理成 MTEF 5 的寫法（樣板編號、括號與上下標的變化碼、空白、全形符號、空的根指數），後面的 MathML、LaTeX 共用；照 nemethWord `mtconv/mtef.py` 改寫（對照與驗證見 nemethWord `docs/notes/equation3.md`），**兩邊要一起改**
+- `vtdoc-build.js` `mathTypeMap`、`mathtype.js` `texMap` 也認 `ProgID="Equation.3"`
+- 同時搬過來的修正（MathType 也受用）：lim 樣板做的向量（上方只放 ⃑）當重音 ⇀；前置上下標後面沒有東西時當一般上下標、前後都沒有時底數空著（原本留下 `{BASE}`）
+- 驗證：
+  - 雲端硬碟 265 份考卷 3,200 個方程式 3.0、60 份考卷 3,016 個 MathType、向量測試檔 126 個：JS 版跟 Python 版的 MathML 一字不差
+  - 方程式 3.0 走完 MathML → OMML → LaTeX 3,326 個 0 錯誤；LaTeX 再轉 MathCAT 點字跟直接轉比 3,224 個相同，不同的多是文字字體的字（\text{OB} 變一個詞）、°C 前後空方、帶分數記號
+  - 版面整理開 demo：112 福誠 9 → 17、109 瑞豐 30 → 117、113 國一混合 54 → 60 個算式；nemethWord 的方程式 3.0 測試文件 0 → 20
+- 方程式 3.0 的考卷大多是 .doc，版面整理要先另存 .docx（或用辨識套件自動轉）
+- 程式：`E:\Project\agy-work\20261220-eq3-vitools`（xcheck、tex.html、open.html）
+
 ## EQ 欄位寫成算式（2026-12-20）
 掃雲端硬碟的 Word 考卷：EQ 算式 486 份，其中 413 份是 .doc（要另存 .docx）。抽 100 份 .doc 用 Word 另存 .docx，裡面有 19,905 個 EQ 算式欄位（`\f` 8,148、`\r` 7,199、`\x\to` 4,581、`\o\ac` 1,628、`\b\lc\{` 84；`\s\up`／`\s\do` 只有 6 個）。原本版面整理只把 `\f`、`\x\to` 寫成 LaTeX，其他照字接起來。現在 `wordEqMath`（版面整理）時：
 - `\r(,x)` → `\sqrt{x}`、`\r(3,x)` → `\sqrt[3]{x}`（原本是「√x」純文字）
 - `\o\ac(¯,AB)`、`\o(AB,¯¯¯)` → `\overline{AB}`（線段）；`\o(︵,AB)` → `\overset{\frown}{AB}`（弧，同 vtdoc.js arcTex）；`\o\ac(　,X)`（空白疊字只是外框）→ X。只在另一個參數是英數時才當線段、弧
 - `\b\lc\{(\a\al(列1,列2))` → `\begin{cases}列1\\列2\end{cases}`（聯立方程式）；其他括號 `\left…\begin{matrix}…\right`；`\a` 單獨用是 matrix，`\co N` 是欄數。`\lc\{` 的括號字元只在版面整理才讀，其他工具照舊
-- `\s\up(y)` → `^{y}`、`\s\do(y)` → `_{y}`（`\o` 裡的 `\s\up` 還是注音，丟掉）；空白的只是排版，丟掉
+- `\s\up(y)` → `^{y}`、`\s\do(y)` → `_{y}`（`\o` 裡的 `\s\up` 還是注音，丟掉；只有 ︵、¯、－→ 這類符號的例外，見下一條）
+- `\o` 裡用 `\s\up` 把 ︵、¯、－→ 往上移疊在字母上（`\o(\s\up 10(︵),\s\do 0(AB))`、`\o\ac(\s\up 8(－→),AB)`）→ 弧、線段、`\overrightarrow`（`eqLifted`，2026-12-20；原本弧變成 `_{AB}`、射線不見）。785 種欄位碼跟 nemethWord `eqfield.py` 一字不差；不是版面整理時照舊；空白的只是排版，丟掉
 - 欄位碼裡用 Word 上標／下標排的字（聯立方程式裡的 `4x2`、向量欄位裡的 `P2P3`）：`instrScript` 標成記號 → `^{2}`、`_{2}`；相鄰同一種的接起來（10⁻³ 常分成「－」「3」兩個 run）。跟 `\s\up` 用不同的記號，`\o` 不會把它們當注音丟掉
 - 寫成算式的欄位：全形英數、運算符號換半形（`＋` 留著，Nemeth 轉不出來；EQ 分數從 11 月起就有這問題）；LaTeX 特殊字元 `＃＄％＆＼＾＿｛｜｝～` 不換
 - 檢查（scratchpad 的 eq_harness.mjs、eq_plain_cmp.mjs、eq_nemeth.mjs）：

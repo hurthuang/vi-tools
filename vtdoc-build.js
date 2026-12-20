@@ -973,7 +973,7 @@
     .replace(/[^\u3400-\u9fffA-Za-z0-9]/g, '').toLowerCase();
   // Word 檔裡的 MathType 物件先轉成 LaTeX（mathtype.js）；沒有就不載入
   async function mathTypeMap(zip, xml) {
-    if (!/ProgID="Equation\.DSMT/.test(xml)) return null;
+    if (!/ProgID="Equation\.(?:DSMT|3")/.test(xml)) return null;   // MathType、方程式 3.0
     if (!window.vitoolsOmml) await load('mathml-omml.js');
     if (!window.vitoolsMathType) await load('mathtype.js');
     const r = await vitoolsMathType.texMap(zip, xml);
