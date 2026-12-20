@@ -560,6 +560,12 @@ var GEO=[
    // \overleftrightarrow 已修成可以吃任意內容，不能再逐字元濾掉非英數字元）
    nemRe:/"([\s\S]*?)<\$\{33O\}/g,
    n2l:function(m){return '\\overleftrightarrow{'+parseNemStr(m[1])+'}';}},
+  // 向量的魚叉 ⇀（大考、身障甄試的向量都是 ⠫⠒⠒⠈⠕）：MathType、方程式 3.0 的向量在版面整理會寫成
+  // \overset{\rightharpoonup}{AB}。原本 \overset 的一般寫法把 \rightharpoonup 當成字母逐字點出來
+  {latexRe:/\\overset\{\s*(?:\\rightharpoonup|⇀)\s*\}\s*\{([^}]+)\}/g,
+   l2n:function(m){return '"'+capL(m[1])+'<$33`O]';},
+   nemRe:/"([\s\S]*?)<\$33`O\}/g,
+   n2l:function(m){return '\\overset{\\rightharpoonup}{'+parseNemStr(m[1])+'}';}},
   {latexRe:/\\overrightarrow\{([^}]+)\}/g,
    l2n:function(m){return '"'+capL(m[1])+'<$O]';},
    nemRe:/"([\s\S]*?)<\$O\}/g,
@@ -820,7 +826,7 @@ var LATEX_SIMPLE=[
   // above (CH3 "關係符號": these all need a blank cell before and after).
   ['\\propto',' _= '],
   ['\\iff',' $[33O '],['\\implies',' $33O '],
-  ['\\Leftrightarrow',' $[33O '],['\\Rightarrow',' $33O '],
+  ['\\Leftrightarrow',' $[33O '],['\\leftrightarrow',' $[33O '],['\\Rightarrow',' $33O '],
   // 一般右指箭頭（非邏輯蘊含），Rule 21.2 Arrows，Example 21-8："AB"→",a $o ,b"
   // （右指縮寫形式，一般型態、正常長度、單一箭桿時用；字母大小寫過真點字轉換會被歸一化
   // 成大寫，這裡跟其他既有符號一樣統一用大寫 O，不要用小寫 o——小寫 o 在 n2l 端經過
@@ -1194,6 +1200,9 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth,le
         var base=extractBraces(s,i);i=base.end;
         if(mod.content.trim()==='\\frown'||mod.content.trim()==='\frown'){
           result+=wrapModifier(base.content.trim(),'<$A]');
+        }else if(/^(?:\\rightharpoonup|⇀)$/.test(mod.content.trim())){
+          // 向量的魚叉 ⇀ → ⠫⠒⠒⠈⠕（大考、身障甄試的寫法；見 GEO 表的同名條目）
+          result+=wrapModifier(base.content.trim(),'<$33`O]');
         }else{
           result+='"'+latexToNemethAsc(base.content)+'<'+latexToNemethAsc(mod.content)+']';
         }
