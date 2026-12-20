@@ -687,13 +687,59 @@ function docxParagraphText(p) {
         lastScript = { op, end: out.length };
         return true;
     }
-    // 算式寫成 \( \)；老師把「(」打在算式外面（「(」＋「½)²」）時收進來
+    // 算式寫成 \( \)。老師常把括號、度數打一半在方程式外面：
+    //   「(」＋「½)²」、「(x」＋「+1)」→ 收進來；選項「(C」＋「) OG」→「)」還給文字；「42」＋「°」→ 42°
     function emitMath(tex) {
         if (!tex) return;
-        const open = typeof vitoolsOmmlTex !== 'undefined' && vitoolsOmmlTex.parenDepth(tex) < 0 && /[(（]\s*$/.exec(out);
-        if (open && !fields.length) { out = out.slice(0, open.index); emit('\u0003(' + tex + '\u0004'); }
-        else emit('\u0003' + tex + '\u0004');
         lastScript = null;
+        if (fields.length) { emit('\u0003' + tex + '\u0004'); return; }
+        if (/^\s*[-+=<>]\s*$/.test(tex)) { emit(tex.trim()); return; }   // 只有一個負號的方程式（B( ＋「-」＋ 6 , 0 )）：當文字，跟前後一起判斷
+        if (/^\s*(?:\^|')/.test(tex)) {   // 只有 ° ′ 的方程式：接到前面的數字、字母（或前一個算式）上
+            if (out.endsWith('\u0004')) { out = out.slice(0, -1) + tex.trim() + '\u0004'; return; }
+            const b = scriptBase(out);
+            if (b) { out = out.slice(0, out.length - b.length) + '\u0003' + scriptTex(b) + tex.trim() + '\u0004'; return; }
+        }
+        if (typeof vitoolsOmmlTex !== 'undefined' && vitoolsOmmlTex.parenDepth(tex) < 0) {
+            let m;
+            if ((m = /[(（]\s*[A-Ea-e]\s*$/.exec(out)) && /^\s*\)/.test(tex)) { out += ')'; tex = tex.replace(/^\s*\)\s*/, ''); }   // 選項標記
+            else if ((m = /[(（]\s*$/.exec(out))) { out = out.slice(0, m.index); tex = '(' + tex; }
+            else if ((m = /[(（]((?:[0-9A-Za-z.,，+\-−－＋\s]|[０-９])+)$/.exec(out)) && /[0-9A-Za-z０-９]/.test(m[1]) && m[1].length <= 12) { out = out.slice(0, m.index); tex = '(' + scriptTex(m[1].replace(/，/g, ',')) + tex; }
+            if (!tex.trim()) return;
+        }
+        emit('\u0003' + tex + '\u0004');
+    }
+    // 一段寫完：算式最後有沒關的「(」→ 後面的字到「)」為止只有英數、運算符號（中間可以夾算式）就接進來（B(-6 ＋「, 0 )」）；
+    //   接不了、算式又是「(」結尾的（a, c, b( ＋「即 … ）」）→「(」還給文字
+    function closeParens(s) {
+        const depth = t => { let d = 0; for (let i = 0; i < t.length; i++) { if (t[i] === '\\') { i++; continue; } if (t[i] === '(') d++; else if (t[i] === ')') d--; } return d; };
+        let i = 0;
+        while ((i = s.indexOf('\u0003', i)) >= 0) {
+            const e = s.indexOf('\u0004', i);
+            if (e < 0) break;
+            const tex = s.slice(i + 1, e);
+            let d = depth(tex);
+            if (d > 0) {
+                let j = e + 1, add = '', ok = false;
+                while (j < s.length && j - e < 40) {
+                    const c = s[j];
+                    if (c === '\u0003') { const k = s.indexOf('\u0004', j); if (k < 0) break; const t2 = s.slice(j + 1, k); d += depth(t2); add += t2; j = k + 1; if (d <= 0) { ok = true; break; } continue; }
+                    if (c === ')' || c === '）') { add += ')'; j++; if (--d <= 0) { ok = true; break; } continue; }
+                    if (c === '(' || c === '（') { add += '('; d++; j++; continue; }
+                    if (!/[\s0-9A-Za-z.,，+\-−－＋=＝０-９]/.test(c)) break;
+                    add += c; j++;
+                }
+                if (ok) {
+                    const merged = tex + scriptTex(add.replace(/，/g, ','));
+                    s = s.slice(0, i) + '\u0003' + merged + '\u0004' + s.slice(j);
+                    i = i + merged.length + 2;
+                    continue;
+                }
+                const m = /\s*\(\s*$/.exec(tex);
+                if (m) { s = s.slice(0, i) + '\u0003' + tex.slice(0, m.index) + '\u0004(' + s.slice(e + 1); i = i + m.index + 3; continue; }
+            }
+            i = e + 1;
+        }
+        return s;
     }
     // 欄位碼裡用 Word 上標／下標排的字（聯立方程式裡的 4x²）：標成上下標記號（版面整理才做）
     function instrScript(r, s) {
@@ -747,7 +793,7 @@ function docxParagraphText(p) {
         }
     }
     walk(p);
-    return out;
+    return wordEqMath ? closeParens(out) : out;
 }
 
 function docxXmlToText(documentXml, numberingXml, stylesXml, opt) {

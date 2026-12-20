@@ -271,6 +271,8 @@
       case 'acc': {
         const chr = prop(child(el, 'accPr'), 'chr') ?? '\u0302';
         const e = seq(child(el, 'e'));
+        // 重音符號範本沒選符號（Word 預設 ^）或選 ^，底下是 2～3 個大寫字母：國中考卷是弧 AB，不是 hat（2026-12-20 使用者定）
+        if ((chr === '\u0302' || chr === '^') && /^[A-Z]{2,3}$/.test(e)) return '\\overset{\\frown}{' + e + '}';
         if (ACC[chr]) return ACC[chr] + arg(e);
         return '\\overset' + arg(SYM[chr] || chr) + arg(e);
       }

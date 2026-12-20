@@ -306,9 +306,9 @@
   const FW = { '－': '-', '−': '-', '＋': '+', '＝': '=', '＜': '<', '＞': '>', '（': '(', '）': ')', '∶': ':', '：': ':', '％': '%', '／': '/' };
   const TEX_OP = { '×': '\\times ', '÷': '\\div ', '≤': '\\le ', '≥': '\\ge ', '≠': '\\neq ', '%': '\\%',
     '△': '\\triangle ', '∠': '\\angle ', '⊥': '\\perp ', '∥': '\\parallel ', '≅': '\\cong ', '∼': '\\sim ', '°': '^\\circ ', 'π': '\\pi ' };
-  const RUN_RE = /[A-Za-z0-9０-９.,%％()（）+\-−－＋×÷=<>≤≥≠＜＞＝:∶：／/^△∠⊥∥≅∼°π ]+/g;
+  const RUN_RE = /[A-Za-z0-9０-９.,%％()（）+\-−－＋×÷=<>≤≥≠＜＞＝:∶：／/^△∠⊥∥≅∼°π'′ ]+/g;
   // 數字｜字母（π 也算）｜運算符號｜前置符號 △∠｜後置 °｜括號｜逗號｜空白
-  const TOK_RE = /(\d+(?:[.,]\d+)*)|([A-Za-z]+|π)|([+\-×÷=<>≤≥≠:/^%⊥∥≅∼])|([△∠])|(°)|([()])|(,)|( +)|(.)/g;
+  const TOK_RE = /(\d+(?:[.,]\d+)*)|([A-Za-z]+['′]*|π)|([+\-×÷=<>≤≥≠:/^%⊥∥≅∼])|([△∠])|(°)|([()])|(,)|( +)|(.)/g;
   // 一行開頭的標號：作答括號「( )」、題號「1.」、小題「(1)」、選項「(A)」、圈號「①」（不管元素是不是 vt-opt）
   const LABEL_PREFIX = /^\s*(?:[(（]\s*[)）]\s*)?(?:\d+\s*[.．、]|[(（]\s*(?:\d{1,2}|[A-Ea-e])\s*[)）]|[①-⑳])\s*/;
   function mathGroups(run) {
@@ -326,8 +326,9 @@
     for (const tk of toks) {
       if (tk.k === 'word') {
         // 一個字母（π 也算）、2～4 個大寫（ABC）、2～3 個小寫（abc、3ab；單位 cm、常見英文字 and 除外）
-        const ok = tk.t.length === 1 || /^[A-Z]{2,4}$/.test(tk.t) ||
-          (/^[a-z]{2,3}$/.test(tk.t) && !/^(?:cm|mm|km|kg|mg|ml|cc|hr|min|sec|am|pm|and|or|the|of|to|in|is|on|at|by|an|for|not)$/.test(tk.t));
+        const w = tk.t.replace(/['′]+$/, '');   // A′、B'：撇號跟著字母
+        const ok = w.length === 1 || /^[A-Z]{2,4}$/.test(w) ||
+          (/^[a-z]{2,3}$/.test(w) && !/^(?:cm|mm|km|kg|mg|ml|cc|hr|min|sec|am|pm|and|or|the|of|to|in|is|on|at|by|an|for|not)$/.test(w));
         if (!ok) { close(); needJoin = false; continue; }   // 英文字：不是算式，也把前後分開
       }
       if (tk.k === 'num' || tk.k === 'word') {
@@ -357,7 +358,7 @@
         const t = run.slice(s, e);
         const open = (t.match(/\(/g) || []).length, cls = (t.match(/\)/g) || []).length;
         if (/^[ ,+×÷=<>≤≥≠:/^%⊥∥≅∼°]/.test(t) || (t[0] === '(' && open > cls)) { s++; ch = true; }
-        else if (/[ ,+\-×÷=<>≤≥≠:/^.⊥∥≅∼△∠]$/.test(t) || (t.endsWith(')') && cls > open)) { e--; ch = true; }
+        else if (/[ ,+\-×÷=<>≤≥≠:/^.⊥∥≅∼△∠]$/.test(t) || (t.endsWith(')') && cls > open) || (t.endsWith('(') && open > cls)) { e--; ch = true; }
       }
       return [s, e];
     }).filter(([s, e]) => e > s && /[A-Za-z0-9π]/.test(run.slice(s, e)));
@@ -402,6 +403,7 @@
           const s = m.index + a, e = m.index + b;
           if (s < skip) continue;
           const body = txt.slice(s, e), before = txt.slice(0, s), after = txt.slice(e);
+          if (/^[(（]\s*[A-Ea-e]\s*[)）]$/.test(body) && /(?:^|\s)$/.test(before)) continue;   // 行中間的選項標記 (B)
           if (/^\d+$/.test(body)) {
             if (/^\s*分(?![之鐘])/.test(after)) continue;                          // 配分
             if (/第\s*$/.test(before) && /^\s*(?:小題|題|格|頁)/.test(after)) continue;   // 第 3 題
@@ -415,7 +417,7 @@
       let k = 0;
       for (const [s, e] of spans) {
         if (s > k) frag.appendChild(doc.createTextNode(raw.slice(k, s)));
-        const tex = txt.slice(s, e).replace(/[×÷≤≥≠%△∠⊥∥≅∼°π]/g, c => TEX_OP[c]).replace(/\s+/g, ' ').trim();
+        const tex = txt.slice(s, e).replace(/[×÷≤≥≠%△∠⊥∥≅∼°π]/g, c => TEX_OP[c]).replace(/′/g, "'").replace(/\s+/g, ' ').trim();
         const el = doc.createElement('span');
         el.className = 'vt-math';
         el.dataset.tex = tex;
