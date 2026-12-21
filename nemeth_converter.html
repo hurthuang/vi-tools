@@ -591,12 +591,11 @@ var GEO=[
    nemRe:/"([\s\S]*?)<\$A\}/g,
    n2l:function(m){return '\\overset{\\frown}{'+parseNemStr(m[1])+'}';}},
   {latexRe:/\\vec\{([^}]+)\}/g,
-   l2n:function(m){return '"'+capL(m[1])+'<$O]';},
-   // Same braille symbol as \overrightarrow (contracted arrow, Lesson 12
-   // Postscript + Lesson 15 Example 15-34); \overrightarrow's identical nemRe
-   // above wins on reverse-parse, which is fine since Nemeth doesn't
-   // distinguish the two prints.
-   nemRe:/"([\s\S]*?)<\$O\}/g,
+   l2n:function(m){return '"'+capL(m[1])+'<$33`O]';},
+   // 向量寫大考、身障甄試官方點字卷的魚叉 ⠫⠒⠒⠈⠕（111～115 學測、甄試的向量 86 處都是，印刷是 ⇀；
+   // 2026-12-21 改，原本照 NFB Lesson 12 寫一般箭頭 ⠫⠕，跟射線同一個符號）。射線 \overrightarrow 照舊 ⠫⠕。
+   // 反向（點字 → LaTeX）讓前面的 \overset{\rightharpoonup} 條目先比對，印出來才是 ⇀
+   nemRe:/"([\s\S]*?)<\$33`O\}/g,
    n2l:function(m){return '\\vec{'+parseNemStr(m[1])+'}';}},
   {latexRe:/\\(?:hat|widehat)\{([^}]+)\}/g,
    l2n:function(m){return '"'+capL(m[1])+'<_<]';},
@@ -1161,14 +1160,9 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth,le
         result+=wrapModifier(inner.content.trim(),'<$[33O]');continue;
       }
       if(cmd==='\\vec'){
-        // NFB Lesson 12 Postscript (Vector Notation Notes): a non-bold letter
-        // with a superscribed right-pointing arrow keeps the arrow, in its
-        // ordinary contracted form ($O) per 12.3.1 — same symbol as
-        // \overrightarrow. (The bold case, where the arrow is omitted, isn't
-        // representable in plain LaTeX \vec{} since it doesn't bold the
-        // letter.) Confirmed against Lesson 15 Example 15-34: "x<$O]".
+        // 向量：大考、身障甄試官方點字卷的魚叉 ⠫⠒⠒⠈⠕（見 GEO 表 \vec 條目；2026-12-21 起，原本是一般箭頭 ⠫⠕）
         var inner=extractBraces(s,i);i=inner.end;
-        result+=wrapModifier(inner.content.trim(),'<$O]');continue;
+        result+=wrapModifier(inner.content.trim(),'<$33`O]');continue;
       }
       if(cmd==='\\hat'||cmd==='\\widehat'){
         // Rule 15.15 Caret (circumflex)，Example 15-70："x^" → "x<_<]"
@@ -3038,7 +3032,7 @@ var GRADES=[
     {l:'P^{m}_{n}',   n:',P~m;n"',name:'\u6392\u5217 P'},
   ]},
   {title:'\u9ad8\u4e2d 11 \u5e74\u7d1a\uff08\u4e09\u89d2/\u5411\u91cf\uff09',items:[
-    {l:'\\vec{AB}',   n:'",A,B<$O]', name:'\u5411\u91cf AB'},
+    {l:'\\vec{AB}',   n:'",A,B<$33`O]', name:'\u5411\u91cf AB'},
     {l:'\\sin\\theta',n:'sin .?',      name:'\u6b63\u5f26 sin'},
     {l:'\\cos\\theta',n:'cos .?',      name:'\u9918\u5f26 cos'},
     {l:'\\tan\\theta',n:'tan .?',      name:'\u6b63\u5207 tan'},

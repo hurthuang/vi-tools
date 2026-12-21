@@ -806,9 +806,9 @@ class="math inline">\(\overline{AB}+\overline{CD}=\overline{EF}\)</span>
 <li><span class="math inline">\(\overrightarrow{ST}\)</span> →
 <span class="brl">⠐⠠⠎⠠⠞⠣⠫⠕⠻</span></li>
 </ul>
-<p>上面用的是箭頭的「縮寫形式」（<span class="brl">⠫⠕</span>）：只要箭頭本身是「完整箭鏃、單一一般長度箭桿、正常字體、單獨出現」（不是被修飾過或更複雜構造的一部分），一律用這個縮寫形式，射線跟
-CH7
-的向量都是這種情況。如果箭頭本身不符合這些條件（例如字體特殊、箭頭又被加了其他修飾），要改用「完整形式」（<span class="brl">⠫⠒⠒⠕</span>，多了箭桿記號），這個完整形式在本教材裡實際只出現在
+<p>上面用的是箭頭的「縮寫形式」（<span class="brl">⠫⠕</span>）：只要箭頭本身是「完整箭鏃、單一一般長度箭桿、正常字體、單獨出現」（不是被修飾過或更複雜構造的一部分），一律用這個縮寫形式，射線是這種情況（CH7
+的向量依大考點字卷改用魚叉 <span class="brl">⠫⠒⠒⠈⠕</span>，見
+CH7）。如果箭頭本身不符合這些條件（例如字體特殊、箭頭又被加了其他修飾），要改用「完整形式」（<span class="brl">⠫⠒⠒⠕</span>，多了箭桿記號），這個完整形式在本教材裡實際只出現在
 CH5「邏輯運算」的蘊含符號「⟹」——因為蘊含符號如果沿用射線的縮寫形式，會跟一般函式箭頭
 → 沒有區別，所以才需要改用完整形式。</p>
 <h4 id="弧">弧</h4>
@@ -1552,43 +1552,53 @@ B}=\frac{c}{\sin C}\)</span>（正弦定理）→
 A\)</span>（餘弦定理）→ <span class="brl">⠁⠘⠆⠀⠨⠅⠀⠃⠘⠆⠐⠬⠉⠘⠆⠐⠤⠆⠃⠉⠉⠕⠎⠀⠠⠁</span></li>
 </ul>
 <h3 id="向量">向量</h3>
-<p>正上方修飾符起始 <span class="brl">⠣</span>（跟射線共用）；向量箭頭（縮寫形式）<span class="brl">⠫⠕</span>（點 1 2 4 6
-點 1 3 5）；修飾結束
-<span class="brl">⠻</span>。向量用「字母＋正上方箭頭」表示。印刷體上若向量字母是<strong>粗體</strong>（無論有沒有再疊印箭頭），箭頭在點字裡通常省略、只保留粗體記號；若向量字母是<strong>一般字體＋正上方箭頭</strong>（本教材
-LaTeX 一律採用這種寫法），箭頭必須保留，且用一般（縮寫）右箭頭
-<span class="brl">⠫⠕</span>，跟射線用的箭頭是同一個符號——不會因為「這是向量」而換一種專屬箭頭。</p>
+<p>正上方修飾符起始 <span class="brl">⠣</span>（跟射線共用）；向量箭頭用「魚叉」<span class="brl">⠫⠒⠒⠈⠕</span>（點 1 2 4
+6、點 2 5、點 2 5、點 4、點 1 3
+5：圖形指示符、兩格箭桿、上半邊的箭鏃）；修飾結束
+<span class="brl">⠻</span>。向量用「字母＋正上方箭頭」表示。台灣大考、身障甄試的印刷卷把向量的箭頭畫成半邊的
+⇀，官方點字卷也一律寫魚叉 <span class="brl">⠫⠒⠒⠈⠕</span>（111～115 學測、身障甄試的向量共 86
+處，沒有例外），本教材照考卷的寫法。它跟射線的一般箭頭 <span class="brl">⠫⠕</span>
+不同，摸讀時分得出是向量還是射線。印刷體上若向量字母是<strong>粗體</strong>（無論有沒有再疊印箭頭），箭頭在點字裡通常省略、只保留粗體記號。數學點字工具打
+<code>\vec{v}</code> 或 <code>\overset{\rightharpoonup}{v}</code>
+都會轉成魚叉；射線請用 <code>\overrightarrow{AB}</code>。</p>
 <ul>
-<li><span class="math inline">\(\vec{AB}\)</span> → <span class="brl">⠐⠠⠁⠠⠃⠣⠫⠕⠻</span></li>
-<li><span class="math inline">\(\vec{v}\)</span> → <span class="brl">⠐⠧⠣⠫⠕⠻</span></li>
-<li><span class="math inline">\(\vec{AB}+\vec{CD}\)</span> →
-<span class="brl">⠐⠠⠁⠠⠃⠣⠫⠕⠻⠬⠐⠠⠉⠠⠙⠣⠫⠕⠻</span></li>
-<li><span class="math inline">\(\vec{u}+\vec{v}=\vec{w}\)</span> →
-<span class="brl">⠐⠥⠣⠫⠕⠻⠬⠐⠧⠣⠫⠕⠻⠀⠨⠅⠀⠐⠺⠣⠫⠕⠻</span></li>
+<li><span class="math inline">\(\overset{\rightharpoonup}{AB}\)</span> →
+<span class="brl">⠐⠠⠁⠠⠃⠣⠫⠒⠒⠈⠕⠻</span></li>
+<li><span class="math inline">\(\overset{\rightharpoonup}{v}\)</span> →
+<span class="brl">⠐⠧⠣⠫⠒⠒⠈⠕⠻</span></li>
 <li><span
-class="math inline">\(|\vec{v}|=5\)</span>（向量長度用絕對值符號夾住，箭頭修飾構造整個放進絕對值符號裡面）→
-<span class="brl">⠳⠐⠧⠣⠫⠕⠻⠳⠀⠨⠅⠀⠼⠢</span></li>
+class="math inline">\(\overset{\rightharpoonup}{AB}+\overset{\rightharpoonup}{CD}\)</span>
+→ <span class="brl">⠐⠠⠁⠠⠃⠣⠫⠒⠒⠈⠕⠻⠬⠐⠠⠉⠠⠙⠣⠫⠒⠒⠈⠕⠻</span></li>
 <li><span
-class="math inline">\(\vec{AB}=\vec{OB}-\vec{OA}\)</span>（三角形法則）
-→ <span class="brl">⠐⠠⠁⠠⠃⠣⠫⠕⠻⠀⠨⠅⠀⠐⠠⠕⠠⠃⠣⠫⠕⠻⠤⠐⠠⠕⠠⠁⠣⠫⠕⠻</span></li>
+class="math inline">\(\overset{\rightharpoonup}{u}+\overset{\rightharpoonup}{v}=\overset{\rightharpoonup}{w}\)</span>
+→ <span class="brl">⠐⠥⠣⠫⠒⠒⠈⠕⠻⠬⠐⠧⠣⠫⠒⠒⠈⠕⠻⠀⠨⠅⠀⠐⠺⠣⠫⠒⠒⠈⠕⠻</span></li>
+<li><span
+class="math inline">\(|\overset{\rightharpoonup}{v}|=5\)</span>（向量長度用絕對值符號夾住，箭頭修飾構造整個放進絕對值符號裡面）→
+<span class="brl">⠳⠐⠧⠣⠫⠒⠒⠈⠕⠻⠳⠀⠨⠅⠀⠼⠢</span></li>
+<li><span
+class="math inline">\(\overset{\rightharpoonup}{AB}=\overset{\rightharpoonup}{OB}-\overset{\rightharpoonup}{OA}\)</span>（三角形法則）
+→ <span class="brl">⠐⠠⠁⠠⠃⠣⠫⠒⠒⠈⠕⠻⠀⠨⠅⠀⠐⠠⠕⠠⠃⠣⠫⠒⠒⠈⠕⠻⠤⠐⠠⠕⠠⠁⠣⠫⠒⠒⠈⠕⠻</span></li>
 <li>向量的係數（純量倍數）<span
-class="math inline">\(2\vec{a}-3\vec{b}\)</span> → <span class="brl">⠼⠆⠐⠁⠣⠫⠕⠻⠤⠒⠐⠃⠣⠫⠕⠻</span></li>
+class="math inline">\(2\overset{\rightharpoonup}{a}-3\overset{\rightharpoonup}{b}\)</span>
+→ <span class="brl">⠼⠆⠐⠁⠣⠫⠒⠒⠈⠕⠻⠤⠒⠐⠃⠣⠫⠒⠒⠈⠕⠻</span></li>
 </ul>
 <h4 id="綜合應用-12">綜合應用</h4>
 <ul>
 <li><span
-class="math inline">\(\vec{OP}=\frac{n\vec{OA}+m\vec{OB}}{m+n}\)</span>（分點公式：<span
+class="math inline">\(\overset{\rightharpoonup}{OP}=\frac{n\overset{\rightharpoonup}{OA}+m\overset{\rightharpoonup}{OB}}{m+n}\)</span>（分點公式：<span
 class="math inline">\(P\)</span> 在 <span
 class="math inline">\(\overline{AB}\)</span> 上，<span
 class="math inline">\(AP\)</span> 與 <span
 class="math inline">\(PB\)</span> 的比是 <span
 class="math inline">\(m:n\)</span>）→
-<span class="brl">⠐⠠⠕⠠⠏⠣⠫⠕⠻⠀⠨⠅⠀⠹⠝⠐⠠⠕⠠⠁⠣⠫⠕⠻⠬⠍⠐⠠⠕⠠⠃⠣⠫⠕⠻⠌⠍⠬⠝⠼</span></li>
+<span class="brl">⠐⠠⠕⠠⠏⠣⠫⠒⠒⠈⠕⠻⠀⠨⠅⠀⠹⠝⠐⠠⠕⠠⠁⠣⠫⠒⠒⠈⠕⠻⠬⠍⠐⠠⠕⠠⠃⠣⠫⠒⠒⠈⠕⠻⠌⠍⠬⠝⠼</span></li>
 <li><span
 class="math inline">\((x_1^2+y_1^2)(x_2^2+y_2^2)\ge(x_1x_2+y_1y_2)^2\)</span>（柯西不等式，坐標形式）→
 <span class="brl">⠷⠭⠂⠘⠆⠐⠬⠽⠂⠘⠆⠐⠾⠷⠭⠆⠘⠆⠐⠬⠽⠆⠘⠆⠐⠾⠀⠨⠂⠱⠀⠷⠭⠂⠭⠆⠬⠽⠂⠽⠆⠾⠘⠆</span></li>
-<li><span class="math inline">\(\vec{n}=(a,b)\)</span>（直線 <span
-class="math inline">\(ax+by+c=0\)</span> 的法向量）→
-<span class="brl">⠐⠝⠣⠫⠕⠻⠀⠨⠅⠀⠷⠁⠠⠀⠃⠾</span></li>
+<li><span
+class="math inline">\(\overset{\rightharpoonup}{n}=(a,b)\)</span>（直線
+<span class="math inline">\(ax+by+c=0\)</span> 的法向量）→
+<span class="brl">⠐⠝⠣⠫⠒⠒⠈⠕⠻⠀⠨⠅⠀⠷⠁⠠⠀⠃⠾</span></li>
 </ul>
 <hr />
 <h2 id="ch8-對數與矩陣">CH8 對數與矩陣</h2>
@@ -1667,9 +1677,9 @@ class="math inline">\(A^{-1}=\frac{1}{ad-bc}\begin{bmatrix}d&amp;-b\\-c&amp;a\en
 <li><p><span class="math inline">\(ax+by+cz+d=0\)</span>（3D
 空間平面方程式）→ <span class="brl">⠁⠭⠬⠃⠽⠬⠉⠵⠬⠙⠀⠨⠅⠀⠼⠴</span></p></li>
 <li><p><span
-class="math inline">\(|\vec{a}\times\vec{b}|=|\vec{a}||\vec{b}|\sin\theta\)</span>（3D
+class="math inline">\(|\overset{\rightharpoonup}{a}\times\overset{\rightharpoonup}{b}|=|\overset{\rightharpoonup}{a}||\overset{\rightharpoonup}{b}|\sin\theta\)</span>（3D
 向量外積的大小公式，絕對值/向量箭頭/sin 都是前面已教過的構造）→
-<span class="brl">⠳⠐⠁⠣⠫⠕⠻⠈⠡⠐⠃⠣⠫⠕⠻⠳⠀⠨⠅⠀⠳⠐⠁⠣⠫⠕⠻⠳⠐⠳⠐⠃⠣⠫⠕⠻⠳⠎⠊⠝⠀⠨⠹</span></p></li>
+<span class="brl">⠳⠐⠁⠣⠫⠒⠒⠈⠕⠻⠈⠡⠐⠃⠣⠫⠒⠒⠈⠕⠻⠳⠀⠨⠅⠀⠳⠐⠁⠣⠫⠒⠒⠈⠕⠻⠳⠐⠳⠐⠃⠣⠫⠒⠒⠈⠕⠻⠳⠎⠊⠝⠀⠨⠹</span></p></li>
 </ul>
 <p><span
 class="math inline">\(\begin{bmatrix}\cos\theta&amp;-\sin\theta\\\sin\theta&amp;\cos\theta\end{bmatrix}\)</span>（旋轉矩陣，逆時針旋轉
