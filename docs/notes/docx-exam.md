@@ -65,7 +65,7 @@
   - 版面整理真的開檔：學測數學 A 算式 5 → 203、107 段考 0 → 106、109 明華 191 → 199；Word 方程式那三組回歸數字不變
 
 ## 向量的魚叉（2026-12-21）
-- 版面整理把 MathType、方程式 3.0 的向量寫成 `\overset{\rightharpoonup}{AB}`，數學點字原本把 rightharpoonup 逐字點出來。改成大考的魚叉 ⠫⠒⠒⠈⠕（雙向），`\vec` 照舊 ⠫⠕；補 `\leftrightarrow`。還剩少見的 `\boxed` 6、`\theta_{1}^{\circ}` 3、`\underset` 1、`\vdots` 2。
+- 版面整理把 MathType、方程式 3.0 的向量寫成 `\overset{\rightharpoonup}{AB}`，數學點字原本把 rightharpoonup 逐字點出來。改成大考的魚叉 ⠫⠒⠒⠈⠕（雙向），`\vec` 照舊 ⠫⠕；補 `\leftrightarrow`。後來補上下標後的度數 `\theta_{1}^{\circ}`（⠨⠹⠰⠂⠘⠨⠡）與 `\underset`（Rule 15：⠐ 本體 ⠩ 下方 ⠻；`\overset` 包 `\underset` 時 ⠐ 本體 ⠩ 下方 ⠣ 上方 ⠻）。還剩 `\boxed` 6、`\vdots` 2（Nemeth 沒有確定的寫法，沒改）。
 
 ## 方程式 3.0（2026-12-20）
 - 舊考卷的「Microsoft 方程式 3.0」（`Equation.3`）物件裡也是 `Equation Native`，格式是 MTEF 3。`mathtype.js` 的 `Reader3` 讀 MTEF 3，`fix3` 整理成 MTEF 5 的寫法（樣板編號、括號與上下標的變化碼、空白、全形符號、空的根指數），後面的 MathML、LaTeX 共用；照 nemethWord `mtconv/mtef.py` 改寫（對照與驗證見 nemethWord `docs/notes/equation3.md`），**兩邊要一起改**

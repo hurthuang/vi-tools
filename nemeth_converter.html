@@ -1200,12 +1200,24 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth,le
         var base=extractBraces(s,i);i=base.end;
         if(mod.content.trim()==='\\frown'||mod.content.trim()==='\frown'){
           result+=wrapModifier(base.content.trim(),'<$A]');
+        }else if(/^\s*\\underset\s*\{/.test(base.content)){
+          // 上下都有（化學反應式的條件：箭頭上面寫試劑、下面寫 Δ）：Rule 15 先寫正下方 % 再寫正上方 <，一個終止 ]
+          var ub=base.content.replace(/^\s*\\underset/,'');
+          var uu=extractBraces(ub,0), uBase=extractBraces(ub,uu.end);
+          result+='"'+latexToNemethAsc(uBase.content).trim()+'%'+latexToNemethAsc(uu.content).trim()+'<'+latexToNemethAsc(mod.content).trim()+']';
         }else if(/^(?:\\rightharpoonup|⇀)$/.test(mod.content.trim())){
           // 向量的魚叉 ⇀ → ⠫⠒⠒⠈⠕（大考、身障甄試的寫法；見 GEO 表的同名條目）
           result+=wrapModifier(base.content.trim(),'<$33`O]');
         }else{
           result+='"'+latexToNemethAsc(base.content)+'<'+latexToNemethAsc(mod.content)+']';
         }
+        continue;
+      }
+      if(cmd==='\\underset'){
+        // 正下方加字（Rule 15）：" 本體 % 下方 ]（原本整個指令逐字點出來）
+        var und=extractBraces(s,i);i=und.end;
+        var ubase=extractBraces(s,i);i=ubase.end;
+        result+='"'+latexToNemethAsc(ubase.content).trim()+'%'+latexToNemethAsc(und.content).trim()+']';
         continue;
       }
       if(cmd==='\\roman'){
@@ -1646,7 +1658,8 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth,le
         var simSubContent=(simFirstIsSup?simSecondEx.content:simFirstEx.content).trim();
         i=simSecondEx.end;
         var simSubNem=latexToNemethAsc(simSubContent,true,undefined,undefined,undefined,levelPath+';').replace(/^(-?)#/,'$1');
-        var simSupNem=latexToNemethAsc(simSupContent,true,undefined,undefined,undefined,levelPath+'^').replace(/^(-?)#/,'$1');
+        // 上標是度數 \circ（θ₁°）：跟單獨的 ^{\circ} 一樣寫 .*（原本把 circ 逐字點出來）
+        var simSupNem=/^\\circ$/.test(simSupContent)?'.*':latexToNemethAsc(simSupContent,true,undefined,undefined,undefined,levelPath+'^').replace(/^(-?)#/,'$1');
         // Same Rule 14.6 numeric-subscript-omission test as the standalone
         // subscript branch below (kept in sync with it).
         var _simFuncBases=['arcsin ','arccos ','arctan ','sin ','cos ','tan ','cot ','sec ','csc ','ln ','log ','lim '];

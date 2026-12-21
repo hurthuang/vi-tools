@@ -830,5 +830,7 @@ CASES.push(
  { "latex": "{{\\log }_{3}}\\frac{1}{9}", "brl": "⠇⠕⠛⠒⠀⠹⠂⠌⠔⠼" },
  { "latex": "{{\\log }_{5}}5\\sqrt{5}", "brl": "⠇⠕⠛⠢⠀⠼⠢⠜⠢⠻" },
  { "latex": "\\overset{\\rightharpoonup}{AB}", "brl": "⠐⠠⠁⠠⠃⠣⠫⠒⠒⠈⠕⠻" },
- { "latex": "\\overset{\\rightharpoonup}{AP}=\\frac{1}{3}\\overset{\\rightharpoonup}{AB}", "brl": "⠐⠠⠁⠠⠏⠣⠫⠒⠒⠈⠕⠻⠀⠨⠅⠀⠹⠂⠌⠒⠼⠐⠠⠁⠠⠃⠣⠫⠒⠒⠈⠕⠻" }
+ { "latex": "\\overset{\\rightharpoonup}{AP}=\\frac{1}{3}\\overset{\\rightharpoonup}{AB}", "brl": "⠐⠠⠁⠠⠏⠣⠫⠒⠒⠈⠕⠻⠀⠨⠅⠀⠹⠂⠌⠒⠼⠐⠠⠁⠠⠃⠣⠫⠒⠒⠈⠕⠻" },
+ { "latex": "\\theta_{1}^{\\circ}", "brl": "⠨⠹⠰⠂⠘⠨⠡" },
+ { "latex": "\\underset{x}{\\lim}", "brl": "⠐⠇⠊⠍⠩⠭⠻" }
 );
