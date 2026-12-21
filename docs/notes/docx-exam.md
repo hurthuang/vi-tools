@@ -67,6 +67,9 @@
 ## 向量的魚叉（2026-12-21）
 - 版面整理把 MathType、方程式 3.0 的向量寫成 `\overset{\rightharpoonup}{AB}`，數學點字原本把 rightharpoonup 逐字點出來。改成大考的魚叉 ⠫⠒⠒⠈⠕（雙向），`\vec` 照舊 ⠫⠕；補 `\leftrightarrow`。後來補上下標後的度數 `\theta_{1}^{\circ}`（⠨⠹⠰⠂⠘⠨⠡）與 `\underset`（Rule 15：⠐ 本體 ⠩ 下方 ⠻；`\overset` 包 `\underset` 時 ⠐ 本體 ⠩ 下方 ⠣ 上方 ⠻）。還剩 `\boxed` 6、`\vdots` 2（Nemeth 沒有確定的寫法，沒改）。
 
+## 文字字體打的數學符號（2026-12-22）
+- 方程式 3.0、MathType 常用文字字體打 π、△、希臘字母、〔〕，`omml-tex.js` 的 `run()` 原本整段包成 `\text{}`，數學點字轉不了（點字裡留原字）。`plainMath` 加上希臘字母、幾何與數學符號（∠⊥∥△°′″±∞√∴∵≅∼≈∈⊂∪∩⋯…）與 〔〕（換成 [ ]），這些照 `SYM` 轉成指令；答案框 ○、□ 與 ※ 照舊是文字。考卷 6,342 個算式只有 17 個 LaTeX 改變（〔〕 10、π 2、希臘字母 5），點字裡留非點字字元的 168 → 151（剩中文與答案框）；reg-nc、reg-bt 全過。
+
 ## 方程式 3.0（2026-12-20）
 - 舊考卷的「Microsoft 方程式 3.0」（`Equation.3`）物件裡也是 `Equation Native`，格式是 MTEF 3。`mathtype.js` 的 `Reader3` 讀 MTEF 3，`fix3` 整理成 MTEF 5 的寫法（樣板編號、括號與上下標的變化碼、空白、全形符號、空的根指數），後面的 MathML、LaTeX 共用；照 nemethWord `mtconv/mtef.py` 改寫（對照與驗證見 nemethWord `docs/notes/equation3.md`），**兩邊要一起改**
 - `vtdoc-build.js` `mathTypeMap`、`mathtype.js` `texMap` 也認 `ProgID="Equation.3"`

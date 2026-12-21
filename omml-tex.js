@@ -111,7 +111,9 @@
     let t = kids(r).filter(c => tag(c) === 't').map(c => c.textContent).join('');
     if (!t) return '';
     // 一般文字裡只有數字、運算符號（MathType 用文字字體打的「= 」「4」）：當算式，等號前後的空方才對
-    const plainMath = /^[\s0-9.,=+\-−×÷<>≤≥≠()\[\]\/:]+$/.test(t);
+    // 希臘字母、幾何與數學符號（π、△、∠、°、∞）、〔〕 也是（方程式 3.0、MathType 常用文字字體打；包成 \text 數學點字轉不了）
+    const plainMath = /^[\s0-9.,=+\-−×÷<>≤≥≠()\[\]\/:〔〕\u0391-\u03a9\u03b1-\u03c9∠⊥∥△∆°′″±∓∞√∴∵≅∼≈∈∉⊂⊃⊆⊇∪∩⋯…]+$/.test(t);
+    if (plainMath) t = t.replace(/〔/g, '[').replace(/〕/g, ']');
     if (!plainMath && (pr && child(pr, 'nor') || /[\u3000-\u9fff\uff01-\uff5e]/.test(t) && !/^[\s\uff08\uff09（）]*$/.test(t))) {
       // 一般文字、中文：\text{}
       // \text{} 裡的字照原樣（MathJax 不處理裡面的指令）；大括號沒配對才換成全形
