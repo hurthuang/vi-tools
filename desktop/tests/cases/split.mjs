@@ -90,11 +90,11 @@ export default {
     await waitFor(cdp, `/^已匯出.*\\(2\\)/.test(${D}.getElementById('split-summary').textContent)`, 120000);
     check('同名資料夾已有檔案時改存到「(2)」', existsSync(join(folder + ' (2)', '001_考試說明.mp3')), await cdp.ev(`${D}.getElementById('split-summary').textContent`));
 
-    // 切分方式改「依空行切」：測試文字沒有空行，只有手動記號切開 → 說明、補充兩段
+    // 切分方式改「依空行切」：測試文字沒有空行，只有手動記號切開 → 說明、補充兩段；說明改過的檔名「考試說明」要保留（a32f641 起）
     await cdp.ev(`(() => { const h = ${D}.getElementById('split-how'); h.value = 'blank'; h.dispatchEvent(new Event('change')); })()`);
     await sleep(800);
     const blank = (await rows()).map(x => x.name);
-    check('切分方式「依空行切」', JSON.stringify(blank) === JSON.stringify(['說明', '補充']), JSON.stringify(blank));
+    check('切分方式「依空行切」', JSON.stringify(blank) === JSON.stringify(['考試說明', '補充']), JSON.stringify(blank));
     await cdp.ev(`(() => { const h = ${D}.getElementById('split-how'); h.value = 'auto'; h.dispatchEvent(new Event('change')); })()`);
   },
 };

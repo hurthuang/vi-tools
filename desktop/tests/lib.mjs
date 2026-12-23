@@ -28,6 +28,13 @@ export function appRunning() {
   try { return execFileSync('tasklist', ['/FI', 'IMAGENAME eq ViTools.exe', '/NH'], { encoding: 'utf8' }).includes('ViTools.exe'); }
   catch { return false; }
 }
+// 測試會把所有 ViTools.exe 強制關掉（killApp 依名稱）。開始前先找不是測試用的那幾個（使用者正在用的），有就不能跑
+export function otherApps() {
+  const mine = [join(here, '..'), tmpdir()].map(p => win32.normalize(p).toLowerCase());
+  const out = execFileSync('powershell', ['-NoProfile', '-Command',
+    "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Filter \"Name='ViTools.exe'\" | ForEach-Object { \"$($_.ProcessId)`t$($_.ExecutablePath)\" }"], { encoding: 'utf8' });
+  return out.split(/\r?\n/).filter(Boolean).filter(l => !mine.some(m => (l.split('\t')[1] || '').toLowerCase().startsWith(m)));
+}
 export function killApp() {
   try { execFileSync('taskkill', ['/IM', 'ViTools.exe', '/F'], { stdio: 'ignore' }); } catch {}
 }

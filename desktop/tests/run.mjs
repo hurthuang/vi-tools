@@ -21,9 +21,18 @@ const files = readdirSync(join(here, 'cases')).filter(f => f.endsWith('.mjs'))
   .sort((a, b) => (order.indexOf(a.replace('.mjs', '')) + 1 || 99) - (order.indexOf(b.replace('.mjs', '')) + 1 || 99));
 
 const pageErrors = [];
+let checkedOthers = false;
 for (const f of files) {
   const { default: test } = await import(pathToFileURL(join(here, 'cases', f)).href);
   if (only && !only.split(',').some(k => f.includes(k) || test.name.includes(k))) continue;
+  if (test.needsApp && !checkedOthers) {
+    checkedOthers = true;
+    const others = lib.otherApps();
+    if (others.length) {
+      console.error('有不是測試用的 ViTools 正在執行，測試會把它強制關掉（沒存的東西會不見）。請先存檔、關掉它再跑：\n  ' + others.join('\n  '));
+      process.exit(3);
+    }
+  }
   console.log(`■ ${test.name}（${f}）`);
   lib.setCurrentTest(test.name);
   let app = null, ctx_teardown = null;

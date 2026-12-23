@@ -11,7 +11,7 @@ node tests/run.mjs --only doc                        # 只跑檔名或名稱含 
 node tests/run.mjs --only math,bilingual              # 多個關鍵字用逗號分隔
 ```
 
-需要 Node.js 22 以上（用內建的 `fetch`、`WebSocket`）。測試期間 app 視窗會自己開關，**不要操作滑鼠鍵盤**，存檔視窗由測試自動填寫。
+需要 Node.js 22 以上（用內建的 `fetch`、`WebSocket`）。測試期間 app 視窗會自己開關，**不要操作滑鼠鍵盤**，存檔視窗由測試自動填寫。測試會強制關掉所有 `ViTools.exe`，所以平常用的那一個要先關（還開著時會停下來提醒，不會關掉它）；`recognizer.mjs` 還要關掉辨識套件，不然會跳過。
 
 ## 做法
 
@@ -40,6 +40,7 @@ node tests/run.mjs --only math,bilingual              # 多個關鍵字用逗號
 | `bt-speech.mjs` | 文字轉點字的報讀區塊：點字讀音（多音字兩個「行」念不同字、UEB 二級縮寫反向翻譯、自動換行處的詞間空格、Nemeth 念「數學」）、點一行朗讀 |
 | `music.mjs` | 點字樂譜（`music/`），模擬斷線：abcjs 與鋼琴音色用內附、五線譜畫出、按播放能播、全曲報讀有文字與「匯出音檔」、六點輸入用工具集的浮動面板 |
 | `tactile.mjs` | 觸圖製作（`tactile.html`），模擬斷線：中文點字表（`table/zh-tw.ctb`）載入、標題轉點字、六點輸入面板、Letter 紙張、空白頁畫矩形、匯出 .prn 的標頭（寬高、檢查碼）與內容、開啟 .docx（JSZip 用內附、列出圖片、提示 Word 圖案讀不到） |
+| `docx-math.mjs` | Word 算式轉換（`docx-math.html`），模擬斷線：LaTeX（Word 檔、純文字）、MathML 網頁轉得出來；pdf.js 的 CMap 對照表用內附 |
 | `split.mjs` | 文件整理的分段匯出：預覽清單（檔名、編號、報讀文字、記號不念）、調整（改名、併入上一檔、不匯出）後保留、匯出到資料夾（檔名、MP3、播放清單）、同名資料夾改存「(2)」 |
 | `doc.mjs` | 文件整理（網頁本身的功能）：三種朗讀模式、起始句保留、匯出內容與語音對應、轉換中按播放、單個 `$`、沒有算式 |
 | `math.mjs` | 數學點字的報讀區塊：舊面板已移除、Alt+Shift+A、轉報讀文字、朗讀與停止、逐行清單（點第 2 行從那行念、反白、Esc、方向鍵）、存報讀檔、自動更新、匯出 MP3、點字→數學方向、單個 `$`（和轉點字一致） |
