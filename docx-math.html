@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word 算式轉換</title>
+<link rel="icon" href="favicon.ico" sizes="16x16 24x24 32x32 48x48 64x64">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="description" content="把 Word 檔裡的 MathType、方程式 3.0 算式換成 Word 數學式、LaTeX，或整份轉成純文字、NVDA 讀得到算式的網頁。">
+<style>
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --text: #1d2125; --muted: #5b636b; --border: #d6dbe0;
+  --accent: #6d28d9; --accent-soft: #ede9fe; --warn-bg: #fff8e1; --warn-border: #f0c36d; --on-accent: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15181b; --surface: #1e2226; --text: #e6e9ec; --muted: #a3abb3; --border: #3a4148;
+    --accent: #c4b5fd; --accent-soft: #2e2645; --warn-bg: #2e2a1c; --warn-border: #7a6a35; --on-accent: #1b1530;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15181b; --surface: #1e2226; --text: #e6e9ec; --muted: #a3abb3; --border: #3a4148;
+  --accent: #c4b5fd; --accent-soft: #2e2645; --warn-bg: #2e2a1c; --warn-border: #7a6a35; --on-accent: #1b1530;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; line-height: 1.7; }
+.wrap { max-width: 1000px; margin: 0 auto; padding: 20px 16px 48px; }
+header h1 { margin: 0; font-size: 1.8rem; }
+header .sub { margin: 4px 0 12px; color: var(--muted); }
+a { color: var(--accent); }
+section { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-top: 16px; }
+h2 { margin: 0 0 10px; font-size: 1.25rem; }
+h3 { margin: 16px 0 6px; font-size: 1.08rem; }
+button { font: inherit; padding: 6px 14px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 0 0 12px; padding: 6px 14px 10px; }
+fieldset label { display: block; cursor: pointer; }
+select { font: inherit; padding: 4px 8px; }
+.copybar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0; }
+#list button { padding: 1px 10px; margin-left: 10px; font-size: .9rem; background: transparent; color: var(--accent); }
+#drop { border: 2px dashed var(--border); border-radius: 10px; padding: 18px; margin-top: 12px; text-align: center; color: var(--muted); }
+#drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.status { min-height: 1.7em; margin: 10px 0 0; }
+.warn { background: var(--warn-bg); border: 1px solid var(--warn-border); border-radius: 8px; padding: 8px 14px; }
+.warn h3 { margin-top: 0; }
+ol { padding-left: 2.4em; }
+li { margin: 6px 0; overflow-wrap: anywhere; }
+#list math { font-size: 1.2rem; margin: 0 .2em; }
+.ctx { color: var(--muted); }
+</style>
+<script>try { const t = localStorage.getItem('site-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+window.addEventListener('message', e => { if (e.data && e.data.type === 'setTheme') document.documentElement.setAttribute('data-theme', e.data.theme === 'dark' ? 'dark' : 'light'); });</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <p id="home-link" style="margin:0 0 8px;"><a href="index.html">← vi-tools 首頁</a></p>
+  <h1>Word 算式轉換</h1>
+  <p class="sub">把 Word 檔裡的 MathType、方程式 3.0 算式換成 Word 數學式或 LaTeX，或整份轉成純文字、網頁。</p>
+</header>
+<main>
+<section aria-labelledby="h-in">
+  <h2 id="h-in">選擇檔案</h2>
+  <fieldset id="mode">
+    <legend>算式換成</legend>
+    <label><input type="radio" name="to" value="omml" checked> Word 數學式：版面不動，NVDA 直接讀得到，沒有 MathType 也能修改</label>
+    <label><input type="radio" name="to" value="latex"> LaTeX，Word 檔：算式變成 $\frac{1}{2}$ 這種文字，圖和表格都在，有 MathType 可以再整份轉回去</label>
+    <label><input type="radio" name="to" value="txt"> LaTeX，純文字：整份轉成一個 .txt 檔，算式是 \( \frac{1}{2} \)，沒有圖，適合逐行讀或再加工</label>
+    <label><input type="radio" name="to" value="html"> 網頁（MathML）：整份轉成一個 .html 檔，用瀏覽器開，NVDA 讀得到算式</label>
+  </fieldset>
+  <button type="button" id="btn-open">開啟 Word 檔（.docx）…</button>
+  <input type="file" id="file" accept=".docx" hidden>
+  <div id="drop">也可以把檔案拖到這裡。</div>
+  <p class="status" id="st" role="status"></p>
+  <button type="button" id="btn-save" hidden>下載轉好的檔案</button>
+</section>
+
+<section id="result" aria-labelledby="h-out" hidden>
+  <h2 id="h-out">檢查結果</h2>
+  <div class="warn" id="fail" hidden>
+    <h3 id="h-fail">沒有轉好的算式</h3>
+    <p style="margin:0" id="fail-note"></p>
+    <ol aria-labelledby="h-fail"></ol>
+  </div>
+  <h3 id="h-list">轉好的算式</h3>
+  <p style="margin:0">照文件順序列出，灰色是算式前後的文字，請抽幾個跟原檔對照。</p>
+  <div class="copybar">
+    <label>複製格式 <select id="fmt"><option value="tex">LaTeX</option><option value="mml">MathML</option></select></label>
+    <button type="button" id="btn-all">複製全部算式</button>
+    <span id="cst" role="status"></span>
+  </div>
+  <ol id="list" aria-labelledby="h-list"></ol>
+</section>
+
+<section aria-labelledby="h-note">
+  <h2 id="h-note">注意事項</h2>
+  <ul style="margin:0;padding-left:1.4em">
+    <li>檔案在瀏覽器裡處理，不會上傳；原檔不會改到，結果是另一個新檔。</li>
+    <li>換成 Word 數學式：文字、表格、圖片、版面設定都不動。算式的字型會變成 Cambria Math，夾在文字中的分數會變小，所以少數地方可能換行或換頁不同。</li>
+    <li>換成 LaTeX：檔案裡原有的 Word 數學式也一起換。算式變成文字後行會變長，版面會跑，不適合直接印。</li>
+    <li>轉成純文字：Word 數學式、EQ 欄位的算式也會轉。一段一行；底線寫成 _文字_，填空寫成 ____，粗體不標；圖寫成「［圖：請看原檔］」；資料表寫成條列文字（以列為軸），排版用的表格照順序寫。</li>
+    <li>轉成網頁：Word 數學式、EQ 欄位的算式也會轉；保留標題、題號、表格、圖片、文字方塊的內容，不保留頁首頁尾、分欄、圖的位置。Word 畫的圖形、WMF／EMF 圖片瀏覽器顯示不了，會標「［圖：請看原檔］」。</li>
+    <li>舊的 .doc 要先在 Word 裡另存成 .docx。</li>
+    <li>圖片或一般文字打的算式不會換；EQ 欄位只有轉成純文字或網頁時才會轉。</li>
+  </ul>
+</section>
+</main>
+</div>
+<script src="mathml-omml.js"></script>
+<script src="omml-tex.js"></script>
+<script src="mathtype.js"></script>
+<script src="docx-mathconv.js"></script>
+<script src="html-table.js"></script>
+<script src="docx-html.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const st = t => { $('st').textContent = t; };
+  if (window.parent !== window) $('home-link').hidden = true;
+  let out = null, busy = false, last = null, good = [];
+  const mode = () => document.querySelector('input[name="to"]:checked').value;
+
+  function load(src) {
+    return new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = ok; s.onerror = () => { s.remove(); no(new Error('載入不了需要的程式，請檢查網路。')); };
+      document.head.appendChild(s);
+    });
+  }
+  // LaTeX → MathML（MathJax，設定同版面整理）；用到才載入
+  async function texToMml() {
+    if (!window.MathJax) {
+      window.MathJax = {
+        loader: { load: ['[tex]/mhchem', '[tex]/unicode'] },
+        tex: { packages: { '[+]': ['mhchem', 'unicode'] },
+          macros: { ratio: ['\\mathrel{\\unicode{x2236}}', 0], proportion: ['\\mathrel{\\unicode{x2237}}', 0] } },
+        startup: { typeset: false }
+      };
+      try { await load('https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js'); } catch (e) { delete window.MathJax; throw e; }
+    }
+    await MathJax.startup.promise;
+    return tex => {
+      const mml = MathJax.tex2mml(tex, { display: false }).replace(/\n\s*/g, '');
+      if (/<merror/.test(mml) || /<mtext mathcolor="red">\\/.test(mml)) throw new Error('LaTeX 有錯');
+      return mml;
+    };
+  }
+  function ctx(li, t) { if (t) { const s = document.createElement('span'); s.className = 'ctx'; s.textContent = t; li.append(s); } }
+  function item(i) {
+    const li = document.createElement('li');
+    if (i.where) li.append('（' + i.where + '）');
+    ctx(li, i.before);
+    if (i.mml) {
+      const m = new DOMParser().parseFromString(i.mml, 'application/xml').documentElement;
+      m.removeAttribute('display');
+      li.append(document.importNode(m, true));
+    } else if (i.tex) { const c = document.createElement('code'); c.textContent = i.tex; li.append(c); }
+    ctx(li, i.after);
+    if (!i.ok) li.append('：' + i.reason);
+    else {
+      if (i.risk) li.append('（轉回 MathType 會變亂碼）');
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = '複製';
+      b.setAttribute('aria-label', '複製第 ' + (good.indexOf(i) + 1) + ' 個');
+      b.addEventListener('click', () => copy([i], '第 ' + (good.indexOf(i) + 1) + ' 個算式'));
+      li.append(b);
+    }
+    return li;
+  }
+  async function copy(list, what) {
+    const f = $('fmt').value, name = f === 'tex' ? 'LaTeX' : 'MathML';
+    const t = list.map(i => i[f]).filter(Boolean);
+    $('cst').textContent = '';
+    try {
+      await navigator.clipboard.writeText(t.join('\n'));
+      $('cst').textContent = '已複製' + what + '的 ' + name + (t.length < list.length ? '，有 ' + (list.length - t.length) + ' 個沒有這種格式' : '') + '。';
+    } catch (e) { $('cst').textContent = '瀏覽器不讓這個頁面使用剪貼簿，沒有複製。'; }
+  }
+  $('btn-all').addEventListener('click', () => copy(good, '全部 ' + good.length + ' 個算式'));
+
+  async function open(file, keepFocus) {
+    if (busy || !file) return;
+    busy = true; out = null; last = file;
+    const to = mode(), base = file.name.replace(/\.docx$/i, '');
+    $('btn-open').disabled = $('mode').disabled = true; $('btn-save').hidden = true; $('result').hidden = true;
+    st('轉換中…');
+    try {
+      if (!window.JSZip) await load('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+      const buf = await file.arrayBuffer();
+      let items, msg = '';
+      if (to === 'html' || to === 'txt') {
+        const txt = to === 'txt';
+        if (typeof window.docxParagraphMath !== 'function') await load('shared.js');
+        // 純文字用不到 MathJax，載入不了只是清單顯示 LaTeX
+        const conv = await texToMml().catch(e => { if (!txt) throw e; console.warn(e); return null; }), zip = await vitoolsDocxMath.openZip(buf), ole = await vitoolsDocxMath.texMap(zip);
+        const r = await vitoolsDocxHtml.build(zip, { title: base, texToMml: conv, ole: ole.map, text: txt });
+        items = r.items;
+        out = txt ? { blob: new Blob(['\ufeff' + r.text], { type: 'text/plain;charset=utf-8' }), name: base + '_LaTeX.txt' }
+          : { blob: new Blob([r.html], { type: 'text/html;charset=utf-8' }), name: base + '.html' };
+        const what = txt ? '純文字檔' : '網頁';
+        msg = '轉好' + what + '，有 ' + items.length + ' 個算式' + (ole.failed ? '，另外 ' + ole.failed + ' 個是空的或讀不懂，' + what + '裡沒有' : '') + '。' +
+          (r.lostPics ? r.lostPics + ' 張圖放不進' + what + '，標成「［圖：請看原檔］」。' : '') + (r.lostSyms ? r.lostSyms + ' 個符號認不出來，標成「［符號］」，請對照原檔。' : '');
+      } else {
+        const r = await vitoolsDocxMath.convert(buf, to);
+        items = r.items;
+        if (!r.count) { st('「' + file.name + '」裡沒有' + (to === 'latex' ? '算式物件或 Word 數學式' : ' MathType、方程式 3.0 算式') + '，不用轉。'); return; }
+        if (r.done) out = { blob: r.blob, name: base + (to === 'latex' ? '_LaTeX.docx' : '_Word數學式.docx') };
+        const n = r.count - r.done;
+        msg = r.done ? '換掉 ' + r.done + ' 個算式' + (n ? '，' + n + ' 個沒有換，列在下面' : '') + '。' : '找到 ' + r.count + ' 個算式，但都沒辦法換，原因列在下面。';
+        if (r.dollars && r.done) msg += '原檔文字裡本來就有 ' + r.dollars + ' 個 $，用 MathType 轉回去時可能配錯，請先檢查。';
+        const risk = items.filter(i => i.ok && i.risk).length;
+        if (risk) msg += '有 ' + risk + ' 個算式裡有中文、特殊符號或方框，用 MathType 轉回去會變亂碼，清單裡有註明。';
+        if (r.compat) msg += '這份檔原本是 Word 2003 的相容模式，不能放數學式，已改成 Word 2007。';
+        // 原有的 Word 數學式只有 LaTeX，補上 MathML 給清單用；載入不了就顯示 LaTeX
+        if (items.some(i => i.tex && !i.mml)) {
+          try { const c = await texToMml(); items.forEach(i => { if (i.tex && !i.mml) { try { i.mml = c(i.tex); } catch (e) { /* 顯示 LaTeX */ } } }); } catch (e) { console.warn(e); }
+        }
+      }
+      good = items.filter(i => i.ok);
+      const bad = items.filter(i => !i.ok);
+      $('fail').hidden = !bad.length;
+      $('fail-note').textContent = to === 'html' ? '這些算式在網頁裡是 LaTeX 原文，要自己處理。' : '這些算式在新檔裡保持原樣，要自己處理。';
+      $('fail').querySelector('ol').replaceChildren(...bad.map(item));
+      $('list').replaceChildren(...good.map(item));
+      $('cst').textContent = '';
+      $('result').hidden = !items.length;
+      $('btn-save').hidden = !out;
+      st(msg);
+    } catch (e) { console.error(e); out = null; st('轉換失敗：' + (e.message || e)); }
+    finally {
+      busy = false; $('btn-open').disabled = $('mode').disabled = false; $('file').value = '';
+      if (keepFocus) document.querySelector('input[name="to"]:checked').focus();
+      else (out ? $('btn-save') : $('btn-open')).focus();
+    }
+  }
+  $('btn-open').addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', e => open(e.target.files[0]));
+  // 換格式：已經開過檔就用同一份重轉，焦點留在選項上
+  document.querySelectorAll('input[name="to"]').forEach(i => i.addEventListener('change', () => { if (last) open(last, true); }));
+  $('btn-save').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(out.blob); a.download = out.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  });
+  window.addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+  window.addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+  window.addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); open(e.dataTransfer.files[0]); });
+})();
+</script>
+</body>
+</html>

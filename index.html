@@ -372,6 +372,10 @@
        tabindex="-1" aria-selected="false" aria-controls="frame-ocr">
     <span class="icon" aria-hidden="true">🔤</span> 文字辨識
   </div>
+  <div class="tab" role="tab" id="tab-docxmath" data-target="frame-docxmath"
+       tabindex="-1" aria-selected="false" aria-controls="frame-docxmath">
+    <span class="icon" aria-hidden="true">√</span> Word 算式轉換
+  </div>
 </div>
 <div class="subbar" id="sub-learn" role="tablist" aria-label="學習與查詢" data-group="group-learn" hidden>
   <div class="tab" role="tab" id="tab-books" data-target="frame-books"
@@ -554,6 +558,20 @@
             <div class="tool-desc" id="desc-ocr">
               把圖片裡的字變成文字：開啟圖檔，或按 Ctrl+V 貼上截圖，在瀏覽器裡辨識（圖片不上傳），
               可以複製、存成文字檔或送到文字轉點字。
+            </div>
+          </div>
+          <div class="tool-arrow" aria-hidden="true">›</div>
+        </div>
+
+        <div class="tool-card" style="--card-accent:#f472b6" onclick="switchTo('frame-docxmath')"
+             role="button" tabindex="0" aria-label="開啟 Word 算式轉換工具" aria-describedby="desc-docxmath"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();switchTo('frame-docxmath')}">
+          <div class="tool-icon" aria-hidden="true">√</div>
+          <div class="tool-info">
+            <div class="tool-name">Word 算式轉換</div>
+            <div class="tool-desc" id="desc-docxmath">
+              Word 檔裡的 MathType、方程式 3.0 算式，整份換成 NVDA 讀得到的 Word 數學式，或 LaTeX；
+              也可以整份轉成純文字或網頁。檔案不上傳，原檔不會改到。
             </div>
           </div>
           <div class="tool-arrow" aria-hidden="true">›</div>
@@ -761,6 +779,7 @@
   <iframe id="frame-zhshort" class="panel" data-src="zh-tw-short.html" role="tabpanel" aria-labelledby="tab-zhshort" title="縮點（實驗性質）"></iframe>
   <iframe id="frame-tactile" class="panel" src="tactile.html"         role="tabpanel" aria-labelledby="tab-tactile" title="觸圖製作"></iframe>
   <iframe id="frame-ocr" class="panel" data-src="ocr.html" role="tabpanel" aria-labelledby="tab-ocr" title="文字辨識" allow="clipboard-read; clipboard-write"></iframe>
+  <iframe id="frame-docxmath" class="panel" data-src="docx-math.html" role="tabpanel" aria-labelledby="tab-docxmath" title="Word 算式轉換" allow="clipboard-read; clipboard-write"></iframe>
   <iframe id="frame-abacus" class="panel" src="abacus/index.html"     role="tabpanel" aria-labelledby="tab-abacus" title="珠算練習"></iframe>
   <!-- 點字教材：第一次打開才載入（data-src），不拖慢首頁 -->
   <iframe id="frame-books" class="panel" data-src="books.html" role="tabpanel" aria-labelledby="tab-books" title="點字教材"></iframe>
@@ -819,7 +838,7 @@
     'home-panel': '', 'frame-bt': 't2b', 'frame-g2': 'b2t',
     'frame-p2a': 'doc', 'frame-nc': 'math', 'frame-gq': 'query',
     'frame-music': 'music', 'frame-mstudent': 'music-student', 'frame-mtheory': 'music-theory', 'addons-panel': 'addons',
-    'frame-tactile': 'tactile', 'frame-abacus': 'abacus', 'frame-layout': 'layout', 'frame-ocr': 'ocr',
+    'frame-tactile': 'tactile', 'frame-abacus': 'abacus', 'frame-layout': 'layout', 'frame-ocr': 'ocr', 'frame-docxmath': 'docx-math',
     'frame-books': 'books', 'frame-zhshort': 'zh-tw-short',
     'frame-guide': 'guide', 'frame-search': 'search'
   };

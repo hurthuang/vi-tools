@@ -803,6 +803,14 @@ function docxParagraphText(p) {
     return wordEqMath ? closeParens(out) : out;
 }
 
+// 一段的文字，算式寫成 \u0003 LaTeX \u0004（docx-html.js 用）
+function docxParagraphMath(p, ole) {
+    wordEqMath = true;
+    wordOle = ole || null;
+    try { return docxParagraphText(p); }
+    finally { wordEqMath = false; wordOle = null; }
+}
+
 function docxXmlToText(documentXml, numberingXml, stylesXml, opt) {
     wordEqMath = !!(opt && opt.math);
     wordOle = opt && opt.ole || null;
