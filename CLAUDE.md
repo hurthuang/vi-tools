@@ -1138,6 +1138,7 @@ wordsign、B&B 等）做往返測試，除了上述兩個發現以外全部正�
 - [觸圖製作的圓餅圖](docs/notes/tactile-pie.md)：piechart-gen.js（項目與數值 → 圓、分隔線、標籤、花紋起點）、「🥧 圓餅圖」對話框、`pg.pies`、花紋用填色（改內容時清掉重填）；檢查 tools/check-pie.mjs
 - [logo 與圖示](docs/notes/logo.md)：logo.svg／logo-small.svg、favicon 與桌面版 app.ico（tools/build-icons.mjs）、新頁面要加的 link
 - [輸入與輸出對照](docs/notes/bt-sync.md)：文字轉點字、點字轉文字的兩區游標連動與 Ctrl+J 跳到對應處（io-sync.js；_btSyncMap、_b2tSyncMap）；無法轉成點字的字元按一下跳過去；電腦八點模式的手打 ASCII 點字照原樣轉
+- [勾 Nemeth 時的題號、逗號、標點、符號](docs/notes/bt-nemeth-text.md)：文字轉點字一般文字裡「1.依班級」、座標 A(2,3)、列舉 3,5、千位逗號（braille-translate.htm `_coordAt`、`_isThousandsComma`）
 - [題號排版、排版後保住中文點字](docs/notes/bt-layout.md)：文字轉點字格式調整視窗裡的「🔢 題號排版」、格式調整套用時逐字比對補 zhEdit、差異報告（braille-translate.htm）
 - [HTML 表格](docs/notes/html-table.md)：html-table.js（條列文字：以列／以欄為軸）、文件整理預覽／朗讀／自動調整、文字轉點字轉條列；vi-tools 辨識套件「送到文件整理」（postMessage、已排版標記）
 - [中繼檔 vtdoc](docs/notes/vtdoc.md)：.vtdoc.html 規格、vtdoc.js（文字轉點字、文件整理開啟與存回：文字、讀音 data-reading）；版面整理「檢查算式」（F8，2026-11-15 取代 nc「整份算式校對」）；版面整理（測試版）layout.html、vt-layout.js、vtdoc-view.js；本機辨識套件 haodian-ocr.js；網頁版辨識一個算式 mfr-web.js、mfr-worker.js、mfr-tidy.js、models/mfr/；網頁版文字辨識 ocr-web.js、ocr-worker.js、models/ocr/（PP-OCRv6 int8，tools/quantize-ocr.py）

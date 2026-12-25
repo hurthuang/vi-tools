@@ -1131,8 +1131,10 @@ const NEMETH_DIGIT = {
     '9':'\u2814',  // ⠔ dots 35
     '0':'\u2834',  // ⠴ dots 356
 };
+const _NEMETH_LOW = new Set(Object.values(NEMETH_DIGIT));
 const NEMETH_NUMSIGN = '\u283c';   // ⠼  dots 3456（數字開始指示符）
 const NEMETH_DECIMAL = '\u2828';   // ⠨  dots 46（小數點）
+const NEMETH_COMMA   = '\u2820';   // ⠠  dots 6（數學逗號）
 const NEMETH_LETTER  = '\u2830';   // ⠰  dots 56（數字模式結束→字母指示符）
 
 // Nemeth 數學符號（依 Nemeth 2022 規範）
@@ -1146,23 +1148,23 @@ const NEMETH_MATH_PUNCT = {
     '×': '\u2808\u2821',  // ⠈⠡ dots 4-16 (×, Rule 20)
     '÷': '\u2828\u280c',  // ⠨⠌ dots 46-34 (Rule 20)
     '±': '\u282c\u2824',  // ⠬⠤ dots 346-36
-    '<': '\u2808\u2805',  // ⠈⠅ dots 4-13  (Rule 21: "k)
+    '<': '\u2810\u2805',  // ⠐⠅ dots 5-13  (Rule 21: "k)
     '>': '\u2828\u2802',  // ⠨⠂ dots 46-2  (Rule 21: .1)
-    '≤': '\u2808\u2805\u2831', // ⠈⠅⠱ dots 4-13-156  (≤)
+    '≤': '\u2810\u2805\u2831', // ⠐⠅⠱ dots 5-13-156  (≤)
     '≥': '\u2828\u2802\u2831', // ⠨⠂⠱ dots 46-2-156  (≥)
-    '≠': '\u2808\u2824\u2828\u2805', // ⠈⠤⠨⠅ dots 4-36-46-13  (≠ = /.k)
+    '≠': '\u280c\u2828\u2805', // ⠌⠨⠅ dots 34-46-13  (≠ = /.k)
     '≈': '\u2808\u2831\u2808\u2831', // ⠈⠱⠈⠱ dots 4-156-4-156 (approx equal)
     '∞': '\u2820\u283f',  // ⠠⠿ dots 6-123456
-    '√': '\u2810\u2809',  // ⠐⠉ dots 5-14 (square root)
+    '√': '\u281c',        // ⠜ dots 345（根號開始；根號裡的東西後面要 ⠻ 結束，見 tokenizeWithCustom）
     '^': '\u2838\u2823',  // ⠸⠣ superscript indicator 456-126 (opening)
     '²': '\u2818\u2806',  // ⠘⠆ 45-23 superscript 2
-    '³': '\u2818\u2809',  // ⠘⠉ 45-14 superscript 3
+    '³': '\u2818\u2812',  // ⠘⠒ 45-25 superscript 3
     '(': '\u2837',        // ⠷ dots 12356  (Rule 19: normal left parenthesis)
     ')': '\u283e',        // ⠾ dots 23456  (Rule 19: normal right parenthesis)
     '[': '\u2808\u2837',  // ⠈⠷ dots 4-12356  (Rule 19: @()
     ']': '\u2808\u283e',  // ⠈⠾ dots 4-23456  (Rule 19: @))
-    '{': '\u2832\u2837',  // ⠲⠷ dots 256-12356  (Rule 19: .()
-    '}': '\u2832\u283e',  // ⠲⠾ dots 256-23456  (Rule 19: .))
+    '{': '\u2828\u2837',  // ⠨⠷ dots 46-12356  (Rule 19: .()
+    '}': '\u2828\u283e',  // ⠨⠾ dots 46-23456  (Rule 19: .))
 };
 
 // Nemeth 字母指示符（用於數字後出現字母時）
@@ -1171,6 +1173,36 @@ function isNemethMode() {
     const cb = document.getElementById('nemeth-mode');
     return cb && cb.checked;
 }
+
+// Nemeth 模式的逗號（docs/notes/bt-nemeth-text.md）：只有千位逗號併進數字，其他都是列舉（座標、3,5）
+// pos 是逗號的位置。0,100、2,3、1,234,56 都不是千位；前面是小數點後的位數（0.5,100）也不是
+function _isThousandsComma(text, pos) {
+    let s = pos;
+    while (s > 0 && /[0-9,]/.test(text[s - 1])) s--;
+    if (s > 0 && text[s - 1] === '.') return false;
+    return /^[1-9]\d{0,2}(?:,\d{3})+(?!,?\d)/.test(text.slice(s));
+}
+
+// 座標、區間、數對、集合 {1,2}：括號裡全是數字、單一字母和加減乘除，至少一個逗號，半形、全形都認。
+// 回傳整段原文；不是就回傳 ''。(1,000) 照千位看，除非前面緊接字母（A(2,100) 是座標）
+const _COORD_TERM = '[+\\-−＋－]?√?(?:\\d+(?:\\.\\d+)?[A-Za-z]?|[A-Za-z])';
+const _COORD_ITEM = _COORD_TERM + '(?:[+\\-−＋－×÷/]' + _COORD_TERM + ')*';
+const _COORD_RE = new RegExp('^[(（[{][ \\u2800]*' + _COORD_ITEM + '(?:[ \\u2800]*[,，][ \\u2800]*' + _COORD_ITEM + ')+[ \\u2800]*([)）\\]}])');
+function _coordAt(text, pos) {
+    const m = _COORD_RE.exec(text.slice(pos, pos + 200));
+    if (!m || m[1] !== { '(': ')', '（': '）', '[': ']', '{': '}' }[text[pos]]) return '';
+    if (/^\([1-9]\d{0,2}(?:,\d{3})+\)$/.test(m[0]) && !/[A-Za-z]/.test(text[pos - 1] || '')) return '';
+    return m[0];
+}
+
+// 一個字的 Nemeth 點字（不加數字記號）、根號
+function _nemethChar(c) {
+    if (/[0-9]/.test(c)) return NEMETH_DIGIT[c];
+    if (/[A-Za-z]/.test(c)) return (/[A-Z]/.test(c) ? CAP1 : '') + UEB_ALPHA[c.toLowerCase()];
+    if (c === '.') return NEMETH_DECIMAL;
+    return NEMETH_MATH_PUNCT[{ '（': '(', '）': ')', '－': '-', '＋': '+' }[c] || c];
+}
+function _nemethSqrt(s) { return NEMETH_MATH_PUNCT['√'] + Array.from(s).map(_nemethChar).join('') + '⠻'; }
 
 function isExamMode() {
     const cb = document.getElementById('exam-mode');
@@ -4250,6 +4282,7 @@ function tokenizeWithCustom(text) {
     // 引號奇偶計數：奇數次 = 開，偶數次 = 閉
     let dqCount = 0;  // 直雙引號 " (U+0022)
     let sqCount = 0;  // 直單引號 ' (U+0027)
+    const radClose = new Set();  // Nemeth √(…) 對應的右括號位置
     // 直引號的中文語境判斷：用整行（換行前）是否含 CJK 決定
     // 比鄰字判斷更穩定，因引號常包住英文詞但整句是中文
     const CJK_RE_LINE = /[\u2E80-\u9FFF\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFFEF]/;
@@ -4433,6 +4466,66 @@ function tokenizeWithCustom(text) {
             }
         }
 
+        // ── Nemeth 模式：座標 (2,3)、（2，3）──
+        // 括號裡的數字不用數字記號，逗號是 ⠠ 後面空一方（跟數學點字 latexToNemethAsc 一樣）
+        if (isNemethMode() && /[(（[{]/.test(ch)) {
+            const coord = _coordAt(text, i);
+            if (coord) {
+                const end = i + coord.length;
+                while (i < end) {
+                    _srcStart = i;
+                    if (/[,，]/.test(text[i])) {
+                        pushTok({ text: text[i], braille: NEMETH_COMMA, isNemeth: true }); i++;
+                        _srcStart = i;
+                        while (/[ \u2800]/.test(text[i])) i++;   // 逗號後面固定空一方，原文的空格不另外算
+                        pushTok({ text:'空', braille:'\u2800', isSpace:true, isAutoSpace:true });
+                        continue;
+                    }
+                    // 逗號之間的一段（連同括號）是一塊，折行不會拆開
+                    let src = '', b = '';
+                    while (i < end && !/[,，]/.test(text[i])) src += text[i++];
+                    src = src.replace(/[ \u2800]/g, '');
+                    for (let k = 0; k < src.length; k++) {
+                        const c = src[k];
+                        const rad = c === '√' ? /^(?:\d+(?:\.\d+)?|[A-Za-z])/.exec(src.slice(k + 1)) : null;
+                        if (rad) { b += _nemethSqrt(rad[0]); k += rad[0].length; }
+                        else b += _nemethChar(c);
+                    }
+                    pushTok({ text: src, braille: b, isNemeth: true });
+                }
+                continue;
+            }
+        }
+
+        // ── Nemeth 模式：根號 √2、√x → ⠜…⠻；√(…) 的 ⠻ 接在對應的右括號後面 ──
+        if (isNemethMode() && ch === '√') {
+            const rad = /^√(\d+(?:\.\d+)?|[A-Za-z])/.exec(text.slice(i));
+            if (rad) {
+                pushTok({ text: rad[0], braille: _nemethSqrt(rad[1]), isNemeth: true }); i += rad[0].length;
+                continue;
+            }
+            if (text[i + 1] === '(') {
+                let d = 0;
+                for (let j = i + 1; j < text.length && text[j] !== '\n'; j++) {
+                    if (text[j] === '(') d++;
+                    else if (text[j] === ')' && --d === 0) { radClose.add(j); break; }
+                }
+            }
+        }
+
+        // ── Nemeth 模式：上標 x²、x³、x^2、x^n，後面還有東西就用 ⠐ 回到基準線（x²+1）──
+        if (isNemethMode()) {
+            const sup = /^(?:[²³]+|\^[+\-−]?(?:\d+|[A-Za-z]))/.exec(text.slice(i, i + 40));
+            if (sup) {
+                const src = sup[0];
+                let b = '⠘' + Array.from(src.replace('^', '')).map(c => _nemethChar(c === '²' ? '2' : c === '³' ? '3' : c)).join('');
+                const nx = text[i + src.length] || '';
+                if (/[A-Za-z0-9,+\-−×÷±/√()[\]{}]/.test(nx)) b += '⠐';
+                pushTok({ text: src, braille: b, isNemeth: true }); i += src.length;
+                continue;
+            }
+        }
+
         // ── 英數混合串（含撇號縮寫 'd/'ll/'re/'s/'t/'ve/'m/'n 等）──
         // 收集連續字母和數字（不含空格），並在其後貪婪地吸收 'suffix
         if (/[a-zA-Z0-9]/.test(ch)) {
@@ -4447,7 +4540,8 @@ function tokenizeWithCustom(text) {
                 // 前一字元是數字、後一字元也是數字時，併入同一個 run，
                 // 避免小數點打斷 numeric mode 而在小數點後多下一個數字號
                 if ((text[i] === '.' || text[i] === ',') &&
-                    /[0-9]$/.test(run) && /[0-9]/.test(text[i + 1] || '')) {
+                    /[0-9]$/.test(run) && /[0-9]/.test(text[i + 1] || '') &&
+                    !(text[i] === ',' && isNemethMode() && !_isThousandsComma(text, i))) {
                     run += text[i]; i++;
                     continue;
                 }
@@ -4496,7 +4590,7 @@ function tokenizeWithCustom(text) {
         const hasDigit = /[0-9]/.test(run);
         const hasAlpha = /[a-zA-Z]/.test(run);
 
-        // 偵測題號：run 全是數字，且後方緊接 '.' 再接空格/換行/行末，且在行首（可有前導縮排）
+        // 偵測題號：run 全是數字，且後方緊接 '.'、'.' 後面不是數字（「1. 」「1.依班級」；1.5 是小數），且在行首（可有前導縮排）
         // 限制在行首是為了跟句尾數字（如「x = 5.」「答案是 12.」）區分——數字前面還有其他內容就不是題號
         const _qNumRunStart = i - run.length;
         let _qNumIsLineStart = true;
@@ -4508,7 +4602,7 @@ function tokenizeWithCustom(text) {
         const isQNum = isNemethMode() && hasDigit && !hasAlpha &&
             /^\d+$/.test(run) &&
             text[i] === '.' &&
-            (i + 1 >= text.length || text[i + 1] === ' ' || text[i + 1] === '\u2800' || text[i + 1] === '\n') &&
+            !/[0-9]/.test(text[i + 1] || '') &&
             _qNumIsLineStart;
 
         if (isNemethMode() && hasDigit && !hasAlpha && !isQNum) {
@@ -4600,6 +4694,7 @@ function tokenizeWithCustom(text) {
                 braille: b,
                 isEnglish: hasAlpha,
                 isNumber: !hasAlpha && hasDigit,
+                isQNum: isQNum,
                 isContraction: isContraction,
                 wsNotStandingAlone: wsNotStandingAlone
             });
@@ -4621,7 +4716,7 @@ function tokenizeWithCustom(text) {
             }
             pushTok({
                 text: ch,
-                braille: NEMETH_MATH_PUNCT[ch],
+                braille: NEMETH_MATH_PUNCT[ch] + (radClose.has(i) ? '⠻' : ''),
                 isNemeth: true,
                 isNemethOp:  isOp,
                 isNemethRel: isRel,
@@ -4652,12 +4747,22 @@ function tokenizeWithCustom(text) {
             const nextCh = i + 1 < text.length ? text[i + 1] : '';
             const isAfterNumber = prevNonSpace && prevNonSpace.isNumber;
             const isFollowedByBreak = (nextCh === ' ' || nextCh === '\u2800' || nextCh === '\n' || i + 1 >= text.length);
-            if (isAfterNumber && isFollowedByBreak) {
+            if (isAfterNumber && (isFollowedByBreak || prevNonSpace.isQNum)) {
                 // 題號句點：上位 UEB ⠲，不加終止空格（題號後空格由原文的空格處理）
                 pushTok({ text: ch, braille: '\u2832' }); // ⠲ dots 256
                 i++;
                 continue;
             }
+        }
+
+        // ── Nemeth 模式：緊接在數字後面的逗號（3,5、3, x）→ ⠠ 後面空一方；⠂ 會讀成數字 1 ──
+        if (isNemethMode() && ch === ',' && /[0-9²³][ \u2800]*$/.test(text.slice(Math.max(0, i - 8), i))) {
+            pushTok({ text: ch, braille: NEMETH_COMMA, isNemeth: true }); i++;
+            if (i < text.length && !/\s|\u2800/.test(text[i])) {
+                _srcStart = i;
+                pushTok({ text:'空', braille:'\u2800', isSpace:true, isAutoSpace:true });
+            }
+            continue;
         }
 
         const p = getPunct(ch, text, i);
@@ -4706,7 +4811,11 @@ function tokenizeWithCustom(text) {
             const curIsCJK   = CJK_RE.test(curFirstCh);
             const prevIsAlnum = !prevIsCJK && (prev.isEnglish || prev.isNumber);
             const curIsAlnum  = !curIsCJK  && (cur.isEnglish  || cur.isNumber);
-            if ((prevIsCJK && curIsAlnum) || (prevIsAlnum && curIsCJK)) {
+            // Nemeth 的數字是下位點，緊接 ，⠆ ：⠒⠒ 會讀成另一個數字（3，→ 32）：中文標點前空一方（。、」本來就會空）
+            const lowDigitPunct = isNemethMode() && /^[，；：？！]$/.test(cur.text) && !prev.isQNum &&
+                (prev.isNemeth || prev.isNumber || prev.isEnglish) && _NEMETH_LOW.has((prev.braille || '').slice(-1)) &&
+                (prev.isNemeth || /[0-9]$/.test(prev.text));
+            if ((prevIsCJK && curIsAlnum) || (prevIsAlnum && curIsCJK) || lowDigitPunct) {
                 spaced.push({ text:'空', braille:'\u2800', isSpace:true, isAutoSpace:true });
             }
         }
