@@ -238,5 +238,7 @@
   function nemeth(tex) {
     return ncEngine().catch(e => { e.engine = true; throw e; }).then(w => w.latexToNemethAsc(tex));
   }
-  window.vitoolsMathEditor = { open, isOpen: () => !!(dlg && dlg.open), close: () => dlg && close(true), nemeth };
+  // 給觸圖製作的「標式子」：載入後回傳 LaTeX → 點字（Unicode）的函數，之後可以直接同步呼叫
+  const converter = () => ncEngine().then(w => tex => w.asc2brl(w.latexToNemethAsc(tex)));
+  window.vitoolsMathEditor = { converter, open, isOpen: () => !!(dlg && dlg.open), close: () => dlg && close(true), nemeth };
 })();

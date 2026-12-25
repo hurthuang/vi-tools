@@ -490,6 +490,7 @@
         <li>一般函數：y=2^x、y=2^(x+1)、y=log x（底 10）、y=log_2 x、y=ln x、y=√(x-1)、y=|x-1|、y=x³-3x（³ 也可以打 ^3）、y=1/(x-1)、xy=6</li>
         <li>三角函數：y=sin x、y=2cos 3x、y=tan x、y=sin(x/2)；x 軸自動用 π 當刻度</li>
         <li>限制 x 的範圍：寫在 y=… 後面、同一行，例如 y=x² (0≤x&lt;3)、y=2x+1 (x≥0)、y=sin x (0≤x≤2π)；≤ 也可以打 &lt;=。端點有等號畫實心點，沒有畫空心圈</li>
+        <li>把式子標在圖上：y=2^x 標式子、y=x² (0≤x&lt;3) 標式子</li>
         <li>虛線：前面加「虛線」，例如 虛線 x=1、虛線 A-B</li>
         <li>LaTeX 也可以：y=\frac{1}{2}x^{2}、\overline{AB}（線段）、\overrightarrow{AB}（射線）、\overleftrightarrow{AB}（直線）</li>
         <li>只要格子：空白</li>
@@ -515,6 +516,7 @@
       <div>
         <div class="field"><label for="cpPtLabel">點旁邊標</label><select id="cpPtLabel"><option value="name">名字</option><option value="coord">名字和坐標</option></select></div>
         <div class="field"><label for="cpEvery">標數字</label><select id="cpEvery"><option value="one">只標 1（x、y 軸各標一格）</option><option value="points">只標點的坐標</option><option value="auto">每格都標（放不下就跳著標）</option><option value="1">每一格</option><option value="2">每 2 格</option><option value="5">每 5 格</option><option value="none">不標</option></select></div>
+        <label class="chk"><input type="checkbox" id="cpEqs"> 式子都標在圖上（只要標幾條，就在那一行後面寫「標式子」）</label>
         <label class="chk"><input type="checkbox" id="cpSign" checked> 數字前面加數字記號 ⠼</label>
         <label class="chk"><input type="checkbox" id="cpGrid" checked> 畫格線（灰色、比軸低）</label>
         <label class="chk"><input type="checkbox" id="cpEnds" checked> 限制 x 的範圍時畫端點（實心、空心）</label>
@@ -597,6 +599,7 @@
 <script src="clock-gen.js"></script>
 <script src="numline-gen.js"></script>
 <script src="coord-gen.js"></script>
+<script src="math-editor.js"></script>
 <script src="barchart-gen.js"></script>
 <script src="piechart-gen.js"></script>
 <script src="geo-gen.js"></script>
@@ -3965,6 +3968,7 @@
     $('#cpPtLabel').value = o.ptLabel === 'coord' ? 'coord' : 'name';
     for (const [k, el] of CP_AUTO) $(el).checked = !!o[k];
     if (o.every != null) $('#cpEvery').value = String(o.every);
+    $('#cpEqs').checked = !!o.eqs;
     $('#cpEnds').checked = o.ends !== false;     // 以前做的沒有記
     for (const [k, el] of [['grid', '#cpGrid'], ['sign', '#cpSign'], ['ans', '#cpAns']])
       if (typeof o[k] === 'boolean') $(el).checked = o[k];
@@ -3975,7 +3979,7 @@
       xFrom: $('#cpXFrom').value.trim(), xTo: $('#cpXTo').value.trim(), yFrom: $('#cpYFrom').value.trim(), yTo: $('#cpYTo').value.trim(),
       autoRange: $('#cpAutoRange').checked, step: $('#cpStep').value.trim(), yStep: $('#cpYStep').value.trim(), every: /^\d+$/.test(ev) ? +ev : ev,
       ptLabel: $('#cpPtLabel').value, ...Object.fromEntries(CP_AUTO.map(([k, el]) => [k, $(el).checked])),
-      grid: $('#cpGrid').checked, ends: $('#cpEnds').checked, sign: $('#cpSign').checked, ans: $('#cpAns').checked,
+      grid: $('#cpGrid').checked, ends: $('#cpEnds').checked, eqs: $('#cpEqs').checked, sign: $('#cpSign').checked, ans: $('#cpAns').checked,
     };
   }
   function loadCpOpts() {
@@ -3985,11 +3989,24 @@
   }
   function saveCpOpts(o) { try { localStorage.setItem(CP_KEY, JSON.stringify(o)); } catch (e) {} }
 
-  const cpShapes = (c, cfg, items, d = {}) => CoordGen.build({ ...c, area: AREA, cfg, items, dx: d.dx, dy: d.dy }, clockBrl);
+  const cpShapes = (c, cfg, items, d = {}) => CoordGen.build({ ...c, area: AREA, cfg, items, dx: d.dx, dy: d.dy }, { ...clockBrl, math: t => { try { return cpMath ? cpMath(t) : null; } catch (e) { return null; } } });
+  // 標式子的點字用數學點字頁的轉換（math-editor.js），第一次用到才載入
+  let cpMath = null, cpBusy = false;
+  const cpNeedsMath = () => !cpMath && ($('#cpEqs').checked ? /=/ : /標(?:式子|算式|方程式)/).test($('#cpMarks').value);
+  async function submitCoords() {
+    if (cpBusy) return;
+    if (cpNeedsMath()) {
+      cpBusy = true;
+      $('#cpMsg').textContent = '載入數學點字…';
+      try { cpMath = await vitoolsMathEditor.converter(); $('#cpMsg').textContent = ''; } catch (e) { $('#cpMsg').textContent = '數學點字載入失敗，式子標不出來；請再試一次，或取消標式子'; return; } finally { cpBusy = false; }
+      if (!cpDlg.open) return;                    // 等的時候取消了
+    }
+    if (generateCoords()) closeCpDlg();
+  }
   // 一題的文字 → { items } 或 { error }
   //   f 是對話框的欄位；自動範圍時照這一題的標記決定（算出來的範圍一樣存進 pg.coords，另記 autoRange）
   function cpProblem(line, f) {
-    const meta = { ...Object.fromEntries(['xFrom', 'xTo', 'yFrom', 'yTo', 'step', 'yStep', 'autoRange', 'every', 'ptLabel', 'grid', 'ends', 'sign', ...CP_AUTO.map(([k]) => k)].map(k => [k, f[k]])) };
+    const meta = { ...Object.fromEntries(['xFrom', 'xTo', 'yFrom', 'yTo', 'step', 'yStep', 'autoRange', 'every', 'ptLabel', 'grid', 'ends', 'eqs', 'sign', ...CP_AUTO.map(([k]) => k)].map(k => [k, f[k]])) };
     if (f.autoRange) Object.assign(meta, CoordGen.autoRange(CoordGen.parseMarks(line).items, f));
     const cfg = CoordGen.setup(meta.xFrom, meta.xTo, meta.yFrom, meta.yTo, meta.step, meta.yStep);
     if (cfg.error) return { error: cfg.error, range: true };
@@ -4049,7 +4066,7 @@
     const txt = `x ${f.xFrom}～${f.xTo}、y ${f.yFrom}～${f.yTo}、` + (f.yStep && f.yStep !== f.step ? `x 每格 ${f.step}、y 每格 ${f.yStep}` : `每格 ${f.step}`);
     $('#cpRangeSum').textContent = f.autoRange ? '範圍：自動（' + (probs.length > 1 ? '每題各自決定' : txt) + '）' : '範圍：手動（' + txt + '）';
     const short = { one: '只標 1', points: '標點的坐標', auto: '每格標數字', none: '不標數字' }, ev = $('#cpEvery').value;
-    $('#cpStyleSum').textContent = '標示方式：' + [$('#cpPtLabel').value === 'coord' ? '名字和坐標' : '名字', short[ev] || (ev === '1' ? '每一格標數字' : `每 ${ev} 格標數字`),
+    $('#cpStyleSum').textContent = '標示方式：' + [$('#cpPtLabel').value === 'coord' ? '名字和坐標' : '名字', ...($('#cpEqs').checked ? ['標式子'] : []), short[ev] || (ev === '1' ? '每一格標數字' : `每 ${ev} 格標數字`),
       $('#cpSign').checked ? '有數字記號' : '沒有數字記號', $('#cpGrid').checked ? '有格線' : '沒有格線', ...($('#cpEnds').checked ? [] : ['不畫端點']), $('#cpAns').checked ? '標題寫答案' : '標題不寫答案'].join('、');
   }
   function closeCpDlg() {
@@ -4164,7 +4181,7 @@
   $('#btnCpAns').onclick = exportClockAnswers;
   $('#cpAnsBtn').onclick = exportClockAnswers;
   $('#cpCancel').onclick = closeCpDlg;
-  $('#cpForm').addEventListener('submit', e => { e.preventDefault(); if (generateCoords()) closeCpDlg(); });
+  $('#cpForm').addEventListener('submit', e => { e.preventDefault(); submitCoords(); });
   $('#cpMarks').addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.ctrlKey && !e.isComposing) { e.preventDefault(); $('#cpForm').requestSubmit(); }
   });

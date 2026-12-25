@@ -5,6 +5,7 @@
 //     圓錐曲線「x²+y²=9」「x²/9+y²/4=1」「x²/9-y²/4=1」「y²=4x」「x²+y²-2x-4y-4=0」（沒有 xy 項）；直線也可以寫「2x+3y=6」
 //     一般函數「y=2^x」「y=log_2 x」「y=√(x-1)」「y=|x-1|」「y=x³-3x」「y=2sin x」「y=1/x」「xy=6」（見 parseFunc）
 //     限制 x 的範圍：寫在 y=… 的後面、同一行「y=x² (0≤x<3)」「y=√x, x≥0」；端點有等號畫實心點、沒有畫空心圈
+//     把式子標在圖上：同一行後面加「標式子」（點字由呼叫的人用 LaTeX 轉，見 toTex）
 //     點的坐標可以有根號「F(√5,0)」「(1+√5,2)」、π「(π/2,1)」；軸的從、到、每格也可以是 π 的倍數
 //   x、y 每格可以不同（格子還是正方形，只是代表的數值不同）
 //   物件、標籤帶 tag「cp:<id>:<part>」（axis:x、axis:xr x 軸與箭頭、axis:y、axis:yt、grid 格線、tick 刻度、num 數字、o 原點、name 軸名、mark 標記）
@@ -16,7 +17,7 @@
   const { parseNum, numStyle, numText, numBraille, Q } = NL;
 
   const EXT = 10;              // 軸超出格子的長度（箭頭）
-  const NAME_GAP = 5;          // 箭頭尖端到 x、y 的距離
+  const NAME_GAP = 5, ROW_GAP = 5;          // 箭頭尖端到 x、y 的距離
   const GRID_LEVEL = 3;        // 格線是灰線（高度 3，比軸、線低；同網底的灰）
   const AXIS_THICK = 2, GRID_THICK = 1, LINE_THICK = 2, TICK = 3;
   const DOT_R = 3, RING_R = 4;
@@ -85,9 +86,11 @@
     .replace(/\s*([*×^])\s*/g, '$1').replace(/\^(?:\{2\}|\(2\)|2(?![\d.]))/g, '²')
     // 式子裡的空格：「y = x² - 2x - 3」「y=x² -2x」；「虛線」「標坐標」跟著它的標記
     .replace(/\s*=\s*/g, '=').replace(/\s*\+\s*/g, '+').replace(/\s+-\s+/g, '-').replace(re('\\s+-(?=[\\dxyπ√∛|]|e\\^|FN)'), '-').replace(/根號\s*/g, '√').replace(/([√∛])\s+/g, '$1')
+    // 「log_2 3x」「sin^3 2x」：空格拿掉前先把底數、次方括起來，不然變成 log_23 x
+    .replace(/([_^])(\d[\d.]*)\s+(?=[\d.])/g, '$1($2)')
     // 函數名稱和前後的空格：「2 sin x」「log_2 x」「sin² x」
     .replace(re('((?:FN)(?:_(?:\\([^()]*\\)|[\\d.]+))?(?:²|\\^(?:\\([^()]*\\)|\\d+))?)\\s+'), '$1').replace(re('\\s+(?=FN)'), '')
-    .replace(/虛線[\s:：]*/g, '虛線').replace(/\s*標[坐座]標/g, '標坐標');
+    .replace(/虛線[\s:：]*/g, '虛線').replace(/\s*標[坐座]標/g, '標坐標').replace(/\s*標(?:式子|算式|方程式)\s*/g, ' 標式子 ').trim();
   // 括號外的空白、頓號、分號、逗號隔開；括號裡的逗號是坐標
   function splitTokens(s) {
     const out = []; let cur = '', depth = 0;
@@ -98,7 +101,13 @@
       cur += depth > 0 && ch === '，' ? ',' : ch;
     }
     if (cur) out.push(cur);
-    return out;
+    // 式子中間的空格：「y=√2 x」「y=2 (x-1)²」接回去（下一段自己是式子、坐標的不接；函數後面的看不出管到哪裡，也不接）
+    const more = /^[xπ√∛|(](?!.*[=,])/i, hasFn = re('FN', 'i');
+    return out.reduce((a, t) => {
+      const p = a[a.length - 1];
+      if (p && p.includes('=') && !p.includes('標') && more.test(t) && !hasFn.test(p)) a[a.length - 1] = p + t; else a.push(t);
+      return a;
+    }, []);
   }
   const NAME = String.raw`[A-Z]'?`;
   // 有根號的數：√5、-2√3、√5/2、1+√5 → [{ neg, num（沒寫是 ''）, rad（沒有根號是 ''）, den, raw }]；看不懂 null
@@ -313,6 +322,77 @@
       return Object.assign(e, { trig });
     } catch (err) { if (err.message[0] === '!') return { error: err.message.slice(1) }; throw err; }
   }
+  // 標籤裡的文字：函數名稱後面空一格（sinx → sin x），底數、次方只有一個數時拿掉括號
+  const eqText = eq => eq.replace(re('((?:FN)(?:_(?:\\([^()]*\\)|[\\d.]+))?(?:²|\\^(?:\\([^()]*\\)|\\d+))?)(?=[\\dxπ√∛|])'), '$1 ').replace(/([_^])\(([\d.]+)\)(?=\s)/g, '$1$2');
+  // 式子（這裡的寫法）→ LaTeX，給數學點字轉換用；看不懂 null
+  //   除法寫成上下的分數（從左到右：1/2x 是二分之一、再乘 x；(x+1)/(x-1) 的括號拿掉），次方、根號、絕對值照寫
+  function toTex(eq) {
+    const TOK = re('\\d+又\\d+分之\\d+|\\d+又\\d+\\/\\d+|\\d+分之\\d+|\\d*\\.\\d+|\\d+|FN|[fgh](?=\\(x\\)=)|[πexy²()+\\-*×/^_|√∛◇=]');
+    const src = String(eq).replace(/\s+/g, ''), toks = (src.match(TOK) || []).map(t => t.toLowerCase());
+    if (toks.join('') !== src.toLowerCase()) return null;
+    const IS_FN = re('^(?:FN)$', 'i'), no = () => { throw new Error('!'); };
+    let i = 0, bars = 0;
+    // 節點 { t: LaTeX, in: 括號裡面的（整個是一組括號時）, frac: 整個是一個分數 }
+    const bare = a => a.in !== undefined ? a.in : a.t;
+    const NUM = /^[\d.又分之/]+$/;
+    function atom() {
+      const t = toks[i++];
+      if (t === undefined) no();
+      if (t === '(') {
+        const keep = bars; bars = 0;
+        const e = expr(); if (toks[i++] !== ')') no();
+        bars = keep;
+        // 括號裡只有一個分數、又沒有次方：括號是分數打成一行才要的
+        return e.frac && !/^[²^]$/.test(toks[i]) ? { t: e.t, in: e.t, frac: true } : { t: '(' + e.t + ')', in: e.t };
+      }
+      if (t === '|') { bars++; const e = expr(); if (toks[i++] !== '|') no(); bars--; return { t: '|' + e.t + '|' }; }
+      if (t === '√' || t === '∛' || t === 'sqrt') return { t: (t === '∛' ? '\\sqrt[3]{' : '\\sqrt{') + bare(atom()) + '}' };
+      if (t === 'abs') return { t: '|' + bare(atom()) + '|' };
+      if (t === 'exp') return { t: 'e^{' + bare(atom()) + '}' };
+      if (t === 'π') return { t: '\\pi ' };
+      if (t === '◇') return { t: '', one: true };
+      if (/^[exyfgh]$/.test(t)) return { t };
+      if (IS_FN.test(t)) {
+        let r = '\\' + t;
+        if (toks[i] === '_') { i++; r += '_{' + bare(atom()) + '}'; }
+        if (toks[i] === '²') { i++; r += '^{2}'; } else if (toks[i] === '^') { i++; r += '^{' + exponent() + '}'; }
+        return { t: r + ' ', fn: true };
+      }
+      if (!NUM.test(t)) no();
+      const m = /^(?:(\d+)又)?(?:(\d+)分之(\d+)|(\d+)\/(\d+))$/.exec(t);
+      return m ? { t: (m[1] || '') + '\\frac{' + (m[3] || m[4]) + '}{' + (m[2] || m[5]) + '}' } : { t };
+    }
+    function exponent() {
+      let g = ''; while (/^[+-]$/.test(toks[i])) g += toks[i++];
+      return g + (toks[i] === '(' && !g ? bare(power()) : power().t);
+    }
+    function power() {
+      let a = atom();
+      while (/^[²^]$/.test(toks[i])) a = { t: a.t + '^{' + (toks[i++] === '²' ? '2' : exponent()) + '}' };
+      return a;
+    }
+    function term() {
+      let a = power();
+      while (i < toks.length && !/^[+\-)=]$/.test(toks[i]) && !(toks[i] === '|' && bars)) {
+        const op = /^[*×/]$/.test(toks[i]) ? toks[i++] : '';
+        let g = ''; if (op) while (/^[+-]$/.test(toks[i])) g += toks[i++];
+        const b = power();
+        if (op === '/') a = { t: '\\frac{' + bare(a) + '}{' + g + bare(b) + '}', frac: true };
+        else a = { t: a.t + (op && !a.one ? '\\cdot ' : '') + g + b.t, frac: a.one && b.frac };
+      }
+      return a;
+    }
+    function expr() {
+      let r = '', n = 0, last = null;
+      do { let g = ''; while (/^[+-]$/.test(toks[i])) g += toks[i++]; last = term(); r += g + last.t; n += g ? 2 : 1; } while (/^[+-]$/.test(toks[i]));
+      return { t: r, frac: n === 1 && last.frac };
+    }
+    try {
+      const L = expr(); if (toks[i++] !== '=') no();
+      const R = expr();
+      return i === toks.length ? (L.t + '=' + R.t).replace(/\s+$/, '') : null;
+    } catch (e) { if (e.message !== '!') throw e; return null; }
+  }
   // y=…（x 的式子）→ 標記：一次式還是直線（係數可以是根號、π），其他是 func
   function funcMark(src) {
     const e = parseFunc(src);
@@ -378,10 +458,16 @@
           else { last.dom = dom; last.src += ' (' + t + ')'; }
           continue;
         }
+        if (raw === '標式子') {
+          if (last && !last.type) continue;
+          if (!last || !last.eq) no(last ? last.src + ' 標式子' : raw, '「標式子」要寫在式子後面、同一行（例：y=2^x 標式子）；點請寫「標坐標」');
+          else if (!last.showEq) { last.showEq = true; last.src += ' 標式子'; }
+          continue;
+        }
         const it = parseMark(raw.replace(/\s+/g, ''));
         last = {};
         if (it && it.error) no(raw, it.error);
-        else if (it) { it.src = raw; items.push(last = it); } else no(raw);
+        else if (it) { it.src = raw; if (raw.includes('=')) it.eq = raw.replace(/^虛線/, '').replace(/\s+/g, ''); items.push(last = it); } else no(raw);
       }
     }
     return { items, bad, why };
@@ -827,10 +913,21 @@
 
   // ── 畫 ───────────────────────────────────────────────
   // opts = { id, area:{x,y,w,h}, cfg (setup 的結果), items, every:'one'|'points'|'auto'|'none'|數字, grid, sign,
-  //            vertex、center、focus、directrix、asym（自動標出，見 AUTO）、ptLabel:'name'|'coord'（點旁邊標名字，或名字和坐標）, ends（false 不畫限制範圍的端點）, dx?, dy?（整個平面搬多少） }
-  //   brl = { toBraille(text), brlWidth(brl), height }
+  //            vertex、center、focus、directrix、asym（自動標出，見 AUTO）、ptLabel:'name'|'coord'（點旁邊標名字，或名字和坐標）, ends（false 不畫限制範圍的端點）,
+  //            eqs（true 每個式子都標在圖上；不然只標寫了「標式子」的）, dx?, dy?（整個平面搬多少） }
+  //   brl = { toBraille(text), brlWidth(brl), height, math?(LaTeX) → 點字（標式子用；沒有或轉不出來就不標並提醒） }
   //   回傳 { objs, labels, unit, tips, notes（要提醒老師的事） } 或 { error }
+  //   標式子放不下時，格子縮小一點、上方空出幾行再試一次（一格太小就算了）
   function build(opts, brl) {
+    let best = buildAt(opts, brl, 0);
+    for (let rows = 1; best.lost && rows <= 6; rows++) {
+      const r = buildAt(opts, brl, rows);
+      if (r.error) break;
+      if (r.lost < best.lost) best = r;
+    }
+    return best;
+  }
+  function buildAt(opts, brl, rows) {
     const { id, cfg, area } = opts, tag = p => `cp:${id}:${p}`;
     const o = { mixed: true, reduce: false, sign: opts.sign };
     const { items, missed } = withAuto(opts.items || [], cfg, opts);
@@ -855,7 +952,7 @@
     // （軸在中間時，最左、最下的數字也會凸出格子一半）
     const ML = kx === 0 ? maxYW + TICK + GAP + 1 : Math.ceil(Math.max(...xw) / 2) + 1;
     const MB = ky === 0 ? TICK + GAP + bh + 1 : Math.ceil(bh / 2) + 1;
-    const MR = EXT + NAME_GAP + xNameW + 1, MT = EXT + NAME_GAP + bh + 1;
+    const MR = EXT + NAME_GAP + xNameW + 1, MT = EXT + NAME_GAP + bh + 1 + rows * (bh + ROW_GAP);
     const unit = Math.floor(Math.min((area.w - ML - MR) / cfg.x.n, (area.h - MT - MB) / cfg.y.n));
     if (unit < MIN_UNIT) return { error: `一格只有 ${unit} 點，太密了（至少 ${MIN_UNIT} 點；請減少格數或把每格改大）` };
     const gw = unit * cfg.x.n, gh = unit * cfg.y.n;
@@ -904,9 +1001,11 @@
     const dotBoxes = dots.map(d => { const r = (d.hollow ? RING_R : DOT_R) + 1; return [d.c[0] - r, d.c[1] - r, d.c[0] + r, d.c[1] + r]; });
     const drawn = [], curves = [];     // 連線與直線、曲線（像素），之後畫
     const segs = [];                   // 標籤要避開的線段（含曲線的小段）
-    const line = (p, q, dash) => { const s = [p.map(rd), q.map(rd)]; segs.push(s); drawn.push({ s, dash: !!dash }); };
+    let own = -1;                      // 正在畫第幾個標記（標式子時要靠近自己的線、離別的遠）
+    const line = (p, q, dash) => { const s = [p.map(rd), q.map(rd)]; s.own = own; segs.push(s); drawn.push({ s, dash: !!dash }); };
     const box = [gl, gt, gr, gb];
-    for (const it of items) {
+    for (const [k0, it] of items.entries()) {
+      own = k0;
       if (it.type === 'chain') {
         const ps = it.pts.map(p => { const q = P(p); return [X(q.x), Y(q.y)]; }), last = ps.length - 1;
         for (let j = 0; j < last; j++)
@@ -918,7 +1017,7 @@
         const pl = [];
         for (const [x, y] of path) { const q = [rd(px(x)), rd(py(y))], e = pl[pl.length - 1]; if (!e || e[0] !== q[0] || e[1] !== q[1]) pl.push(q); }
         curves.push({ pts: pl, dash: !!it.dash });
-        for (let k = 0; k + 1 < pl.length; k++) segs.push([pl[k], pl[k + 1]]);
+        for (let k = 0; k + 1 < pl.length; k++) segs.push(Object.assign([pl[k], pl[k + 1]], { own }));
       }
     }
     // 曲線貼著軸太長（例：頂點在軸上、開口又大）：摸起來和軸分不開
@@ -995,13 +1094,84 @@
       return place(t, yb[k], ax - TICK - GAP - yw[k], ly, 'num') || place(t, yb[k], ax - RING_R - GAP - 2 - yw[k], ly, 'num') || place(t, yb[k], ax + TICK + GAP, ly, 'num');
     });
 
+    // 式子：只有一條線時放在格子外面的空白處（上方右邊），放不下才放線旁邊
+    //   好幾條線時放在自己的線旁邊最空的地方：離別的線、標籤遠，錯開格線；放不下就移到格子上方、下方
+    //   圖上不只一條線時，移走的在線旁邊標 (1)、(2)…，上方寫「(1) 式子」
+    const wants = items.map((it, k) => ({ it, k })).filter(({ it, k }) => it.eq && (opts.eqs || it.showEq) && segs.some(q => q.own === k));
+    const lost = [];
+    if (wants.length) {
+      const only = new Set(segs.map(g => g.own)).size === 1;
+      const gap = (r, [p, q]) => Math.hypot(Math.max(r[0] - Math.max(p[0], q[0]), Math.min(p[0], q[0]) - r[2], 0), Math.max(r[1] - Math.max(p[1], q[1]), Math.min(p[1], q[1]) - r[3], 0));
+      const cut = (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 6)), at = j => [p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n]; return Array.from({ length: n }, (_, j) => [at(j), at(j + 1)]); };
+      const fine = segs.flatMap(g => cut(...g).map(h => Object.assign(h, { own: g.own })));       // 長的直線切短，才能用方框算距離
+      const axes = [[ax, gt - EXT, ax, gb], [gl, ay, gr + EXT, ay]].map(r => grow(r, TICK + 1));
+      const free = (r, m) => r[0] >= area.x && r[1] >= area.y && r[2] < area.x + area.w && r[3] < area.y + area.h && !boxes.some(q => hit(grow(r, m), q)) && !dotBoxes.some(q => hit(grow(r, 2), q)) && !axes.some(q => hit(r, q));
+      // 方框壓到幾條格線（含旁邊 1 點）
+      const onGrid = (a, b, from, n, inside) => { let c = 0; if (opts.grid !== false && inside) for (let k = 0; k <= n; k++) { const v = from + k * unit; if (v >= a - 1 && v <= b + 1) c++; } return c; };
+      const beside = (k, w, ratio = 2) => {
+        const mine = fine.filter(g => g.own === k), rest = fine.filter(g => g.own !== k);
+        let best = null, bs = -Infinity;
+        mine.forEach(([p], j) => {
+          if (j % 2 && mine.length > 40) return;
+          const [cx, cy] = p.map(rd);
+          for (const off of [GAP + 3, GAP + 6, GAP + 9]) for (const [x, y] of [[cx + off, cy - off - bh + 1], [cx - off - w + 1, cy - off - bh + 1], [cx + off, cy + off], [cx - off - w + 1, cy + off], [cx + off, cy - rd(bh / 2)], [cx - off - w + 1, cy - rd(bh / 2)], [cx - rd(w / 2), cy - off - bh + 1], [cx - rd(w / 2), cy + off]]) {
+            const r = [x, y, x + w - 1, y + bh - 1];
+            if (!free(r, 5) || mine.some(g => segHitsRect(g[0], g[1], grow(r, GAP + 1)))) continue;
+            const far = rest.reduce((m, g) => Math.min(m, gap(r, g)), 24);
+            const near = mine.reduce((m, g) => Math.min(m, gap(r, g)), 99);            // 離自己的線一定要比離別的近得多
+            if (far < Math.max(10, near * ratio)) continue;
+            const end = Math.min(j, mine.length - 1 - j) / mine.length;                     // 靠近線的兩端比較好找
+            const room = Math.min(12, ...boxes.map(q => Math.max(q[0] - r[2], r[0] - q[2], q[1] - r[3], r[1] - q[3])), ...axes.map(q => Math.max(q[0] - r[2], r[0] - q[2], q[1] - r[3], r[1] - q[3])));
+            const score = far + room - 12 * end - 6 * onGrid(r[1], r[3], gt, cfg.y.n, r[2] >= gl && r[0] <= gr) - 2 * onGrid(r[0], r[2], gl, cfg.x.n, r[3] >= gt && r[1] <= gb) - Math.max(0, near - GAP - 3) / 2;
+            if (score > bs) { bs = score; best = [x, y]; }
+          }
+        });
+        return best || (ratio > 1.2 ? beside(k, w, 1.2) : null);               // 兩條線很近時放寬
+      };
+      // 格子上方、下方的空行（避開 y 軸的箭頭與名字）
+      const row = w => {
+        const ysRow = [], top = gt - EXT - NAME_GAP - bh;                   // top：y 的名字的上緣，再上去是空出來的整行
+        for (let n = rows; n > 0; n--) ysRow.push(top - n * (bh + ROW_GAP));
+        for (let y = gt - bh - 5; y >= area.y; y -= bh + 5) ysRow.push(y);
+        for (let y = gb + 2 * bh + 8; y + bh <= area.y + area.h; y += bh + 5) ysRow.push(y);
+        const xsRow = [];                                                   // 只有一條線：靠右，離 y 軸的箭頭遠一點；好幾條：從左邊對齊
+        for (let x = Math.max(area.x, gl); x + w <= area.x + area.w; x += 4) xsRow.push(x);
+        if (only) { const m = Math.max(gr - w + 1, gl); xsRow.push(m); xsRow.sort((a, b) => Math.abs(a - m) - Math.abs(b - m)); }
+        if (only) for (const y of ysRow) for (const x of xsRow) {               // 先找離軸、線都有 8 點以上，也不會跟 y 的名字連成一行讀的（隔 4 方）
+          const r = [x, y, x + w - 1, y + bh - 1];
+          const yn = [ax - rd(yNameW / 2) - 24, top - 2, ax + rd(yNameW / 2) + 24, top + bh + 1];
+          if (free(r, 5) && !hit(r, yn) && !axes.some(q => hit(grow(r, 8), q)) && !fine.some(g => gap(r, g) < 8)) return [x, y];
+        }
+        for (const y of ysRow) for (const x of xsRow) if (free([x, y, x + w - 1, y + bh - 1], 5) && !fine.some(g => gap([x, y, x + w - 1, y + bh - 1], g) < 4)) return [x, y];
+        for (const y of ysRow) for (let x = area.x; x < gl && x + w <= area.x + area.w; x += 4) if (free([x, y, x + w - 1, y + bh - 1], 5)) return [x, y];
+        return null;
+      };
+      const noMath = [];
+      let no = 0;
+      for (const { it, k } of wants) {
+        const tex = toTex(it.eq), b = tex && brl.math ? brl.math(tex) : null;
+        if (!b) { noMath.push(it.eq); continue; }
+        const out = only && row(brl.brlWidth(b)), at = out || beside(k, brl.brlWidth(b));
+        if (at) { place(eqText(it.eq), b, at[0], at[1], 'eq', true); continue; }
+        if (only) { lost.push(it.eq); continue; }
+        const mk = `(${no + 1})`, mb = '⠷' + numBraille(Q(no + 1), { kind: 'int' }, { sign: false }) + '⠾', p = beside(k, brl.brlWidth(mb));
+        const full = mb + '⠀' + b, r = p && row(brl.brlWidth(full));
+        if (!r) { lost.push(it.eq); continue; }
+        no++;
+        place(mk, mb, p[0], p[1], 'eq', true);
+        place(mk + ' ' + eqText(it.eq), full, r[0], r[1], 'eq', true);
+      }
+      if (no) notes.push('線旁邊放不下的式子寫在格子外面，用 (1)、(2) 對照');
+      if (lost.length) notes.push('圖上放不下，沒有標：' + lost.join('、'));
+      if (noMath.length) notes.push('轉不出點字，沒有標：' + noMath.join('、'));
+    }
+
     // 物件
     const objs = [];
     const push = (type, p, q, thick, dash, part, level) => objs.push(Object.assign({ type, pts: [p, q], thick, dash, tag: tag(part) }, level ? { level } : {}));
-    const labelGaps = boxes.map(r => grow(r, GAP - 1));
-    // 格線：灰色實線（較低），碰到軸就不畫（軸自己畫），標籤、點的地方斷開
+    // 格線：灰色實線（較低），碰到軸就不畫（軸自己畫），點的地方斷開；標籤底下不切，頁面合成時照標籤現在的位置清掉（搬走標籤格線才會補回來）
     if (opts.grid !== false) {
-      const gaps = labelGaps.concat(dotBoxes);
+      const gaps = dotBoxes;
       for (let k = 0; k <= cfg.x.n; k++) { const x = gl + k * unit; if (k === kx) continue; for (const [p, q] of clipOut([x, gt], [x, gb], gaps)) push('line', p, q, GRID_THICK, false, 'grid', GRID_LEVEL); }
       for (let k = 0; k <= cfg.y.n; k++) { const y = gb - k * unit; if (k === ky) continue; for (const [p, q] of clipOut([gl, y], [gr, y], gaps)) push('line', p, q, GRID_THICK, false, 'grid', GRID_LEVEL); }
     }
@@ -1034,7 +1204,7 @@
       if (d.hollow) mark({ type: 'ellipse', pts: [[x - RING_R, y - RING_R], [x + RING_R, y + RING_R]], thick: 1 });
       else mark({ type: 'ellipse', pts: [[x - DOT_R, y - DOT_R], [x + DOT_R, y + DOT_R]], thick: 1, fill: 7 });
     }
-    return { objs, labels, unit, notes, tips: { x: [gr + EXT, ay], y: [ax, gt - EXT] } };
+    return { objs, labels, unit, notes, lost: lost.length, tips: { x: [gr + EXT, ay], y: [ax, gt - EXT] } };
   }
 
   // 頁面上某個平面的兩個箭頭尖端（搬過也對）
@@ -1045,7 +1215,7 @@
   const strip = (arr, id) => arr.filter(o => !(o.tag && o.tag.startsWith(`cp:${id}:`)));
   const planeOf = o => { const m = /^cp:([^:]+):/.exec((o && o.tag) || ''); return m ? m[1] : null; };
 
-  const api = { parseMarks, splitProblems, toLines, autoRange, undefinedNames, answerText, withAuto, setup, outside, build, locate, strip, planeOf };
+  const api = { toTex, parseMarks, splitProblems, toLines, autoRange, undefinedNames, answerText, withAuto, setup, outside, build, locate, strip, planeOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CoordGen = api;
 })(typeof window !== 'undefined' ? window : globalThis);

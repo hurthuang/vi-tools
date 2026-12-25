@@ -57,10 +57,7 @@ ok('格線是灰色實線', r.objs.filter(o => o.tag === 'cp:a:grid').every(o =>
 ok('軸、連線是一般高度', r.objs.filter(o => o.tag !== 'cp:a:grid').every(o => !o.level));
 // 格線不穿過標籤
 const grid = r.objs.filter(o => o.tag === 'cp:a:grid');
-ok('格線不穿過標籤', grid.every(o => boxes.every(([x0, y0, x1, y1]) => {
-  const [[ax, ay], [bx, by]] = o.pts;
-  return ax === bx ? !(ax >= x0 && ax <= x1 && Math.min(ay, by) <= y1 && Math.max(ay, by) >= y0) : !(ay >= y0 && ay <= y1 && Math.min(ax, bx) <= x1 && Math.max(ax, bx) >= x0);
-})));
+ok('格線不在標籤的地方切斷（搬走標籤才補得回來）', C.build({ id: 'g', area, cfg, items: [], every: '1', grid: true, sign: true }, brl).objs.filter(o => o.tag === 'cp:g:grid').length === cfg.x.n + cfg.y.n);
 // 空心圈裡 x 軸斷開
 const xa = r.objs.filter(o => o.tag === 'cp:a:axis:x');
 ok('空心圈的地方 x 軸斷開', xa.length === 2);
@@ -275,6 +272,43 @@ for (const m of ['y=2^x', 'y=100*2^x', 'y=2^(x-10)', 'y=log x', 'y=ln(x-50)', 'y
   const t0 = Date.now(), r = C.build({ id: 'r', area, cfg: c, items, every: 'one', sign: true }, brl);
   ok('自動範圍 ' + m + '：畫得出來 ' + r.error + JSON.stringify(a), !r.error && Date.now() - t0 < 1500 && r.objs.every(q => q.pts.every(p => p.every(Number.isInteger))));
 }
+
+// ── 式子中間的空格 ──
+for (const [m, x, y] of [['y=log_2 3x', 1, Math.log2(3)], ['y=log_10 2x', 1, Math.log10(2)], ['y=sin^3 2x', 1, Math.sin(2) ** 3], ['y=√2 x', 2, 2 * Math.SQRT2], ['y=2^3 x', 2, 16], ['y=1/2 x', 4, 2], ['y=2 (x-1)²', 3, 8], ['y=2 |x|', -3, 6], ['y=3 √x', 4, 6]]) {
+  const r = pm(m), it = r.items[0], v = it && (it.type === 'func' ? it.f(x) : (it.type === 'quad' ? C.toTex && ((it.a.n / it.a.d) * x + it.b.n / it.b.d) * x + it.c.n / it.c.d : (it.a.n / it.a.d) * x + it.b.n / it.b.d));
+  ok('空格：' + m + ' → ' + v, r.items.length === 1 && !r.bad.length && Math.abs(v - y) < 1e-9);
+}
+eq('分開的標記不會接起來', pm('y=2 x=1 (0,3) y=x x²+y²=9 A(1,2)').items.length, 6);
+// ── 圖上標式子 ──
+for (const [src, tex] of [['y=2^x', 'y=2^{x}'], ['y=2^(x+1)-3', 'y=2^{x+1}-3'], ['y=1/2x²-2x+3', 'y=\\frac{1}{2}x^{2}-2x+3'], ['y=-1/2(x-1)²+4', 'y=-\\frac{1}{2}(x-1)^{2}+4'], ['x²/9+y²/4=1', '\\frac{x^{2}}{9}+\\frac{y^{2}}{4}=1'], ['(x-1)²/9-y²/4=1', '\\frac{(x-1)^{2}}{9}-\\frac{y^{2}}{4}=1'],
+  ['y=(x+1)/(x-1)', 'y=\\frac{x+1}{x-1}'], ['y=1/(x-1)+2', 'y=\\frac{1}{x-1}+2'], ['y=(1/2)^x', 'y=(\\frac{1}{2})^{x}'], ['y=log_2 x', 'y=\\log_{2} x'], ['y=log₂(x-1)', 'y=\\log_{2} (x-1)'], ['y=√(x-1)', 'y=\\sqrt{x-1}'], ['y=2√x', 'y=2\\sqrt{x}'], ['y=|x-1|+2', 'y=|x-1|+2'],
+  ['y=2sin 3x+1', 'y=2\\sin 3x+1'], ['y=sin²x', 'y=\\sin^{2} x'], ['y=sin(x/2)', 'y=\\sin \\frac{x}{2}'], ['y=(sin x)/2', 'y=\\frac{\\sin x}{2}'], ['y=cos(x-π/2)', 'y=\\cos (x-\\frac{\\pi }{2})'], ['y=3*2^x', 'y=3\\cdot 2^{x}'], ['y=e^(-x²)', 'y=e^{-x^{2}}'], ['y=x³-3x', 'y=x^{3}-3x'], ['y=1又1/2x', 'y=1\\frac{1}{2}x'], ['f(x)=2^x', 'f(x)=2^{x}'], ['xy=6', 'xy=6'], ['y=0.5x', 'y=0.5x'], ['x=√5', 'x=\\sqrt{5}'],
+  ['y=\\sin\\frac{\\pi}{2}x', 'y=\\sin \\frac{\\pi }{2}x'], ['y=\\frac{1}{x-1}', 'y=\\frac{1}{x-1}'], ['y=2^{\\frac{x}{2}}', 'y=2^{\\frac{x}{2}}'], ['虛線 y=x²', 'y=x^{2}']])
+  eq('LaTeX：' + src, C.toTex(pm(src).items[0].eq), tex);
+{ const mb = { ...brl, math: t => t.includes('³') ? null : '⠿'.repeat(Math.max(3, Math.round(t.replace(/\\frac|[{}^\\ ]/g, '').length * 1.4))) };
+  const B = (m, o = {}) => { const c = C.setup('-5', '5', '-5', '5', '1'); return C.build({ id: 'l', area, cfg: c, items: pm(m).items, every: 'one', grid: true, sign: true, ...o }, mb); };
+  const eqs = (m, o) => B(m, o).labels.filter(l => l.tag === 'cp:l:eq');
+  eq('標式子的寫法', [pm('y=x² (0≤x≤3) 標式子').items[0].showEq, pm('y=x²標式子 (0≤x≤3)').items[0].showEq, pm('y=2^x、標算式 y=x').items.map(i => !!i.showEq)], [true, true, [true, false]]);
+  eq('標式子拆行', C.toLines('y=x² (0≤x≤3) 標式子 A(1,1)'), 'y=x² (0≤x≤3) 標式子\nA(1,1)');
+  ok('標式子寫錯有說明', ['A(1,2) 標式子', '標式子', 'A(0,0) B(1,1) A-B 標式子'].every(m => pm(m).why.length === 1));
+  eq('只標有寫的、全部標、自動標出的不標', [eqs('y=2^x 標式子 y=x-3').length, eqs('y=2^x y=x-3', { eqs: true }).length, eqs('y=2^x').length, eqs('y²=4x', { eqs: true, directrix: true }).length], [1, 2, 0, 1]);
+  for (const m of ['y=2^x', 'y=x²-2x-3 A(-1,0) B(3,0)', 'x²/9+y²/4=1', 'x²+y²=9 y=x', 'y=2x+1', '虛線 x=1', 'y=sin x y=cos x', 'x²/4-y²/9=1', 'y=1/2(x-1)²+4', 'y=x y=-x y=x² y=4', 'y=(x+1)/(x-1)']) {
+    const r = B(m, { eqs: true }), L = r.labels, bx = L.map(l => [l.x, l.y, l.x + brl.brlWidth(l.brl) - 1, l.y + 4]), n = pm(m).items.filter(i => i.eq).length;
+    const hits = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+    ok('標式子不重疊、在紙裡 ' + m, L.every((l, i) => l.tag !== 'cp:l:eq' || bx[i][0] >= area.x && bx[i][2] < area.x + area.w && bx[i][1] >= area.y && bx[i][3] < area.y + area.h && bx.every((b, j) => i === j || !hits(bx[i], b))));
+    ok('標式子不壓線 ' + m, r.objs.filter(o => !/grid/.test(o.tag)).every(o => (o.type === 'pen' ? o.pts : Array.from({ length: 101 }, (_, k) => o.pts[0].map((v, i) => v + (o.pts[1][i] - v) * k / 100))).every(([x, y]) => L.every((l, i) => l.tag !== 'cp:l:eq' || !(x >= bx[i][0] - 1 && x <= bx[i][2] + 1 && y >= bx[i][1] - 1 && y <= bx[i][3] + 1)))));
+    ok('標式子都有標 ' + m + '：' + r.notes.join(), new Set(L.filter(l => l.tag === 'cp:l:eq' && l.text.includes('=')).map(l => l.text)).size === n);
+  }
+  for (const m of ['x²/9+y²/4=1', 'y=1/2(x-1)²+4 y=2x+1', 'x²/9+y²/4=1 x²/4+y²/9=1 y=x+1', 'x²+y²-2x-4y-4=0']) {
+    const r = C.build({ id: 'l', area, cfg: C.setup('-5', '5', '-5', '5', '1'), items: pm(m).items, every: 'one', eqs: true }, { ...brl, math: () => '⠿'.repeat(19) });
+    ok('長的式子縮小格子後放得下 ' + m, !r.lost && r.unit >= 12 && r.labels.filter(l => l.tag === 'cp:l:eq' && l.text.includes('=')).length === pm(m).items.length && r.labels.every(l => l.y >= area.y && l.x + brl.brlWidth(l.brl) <= area.x + area.w));
+  }
+  { const c = C.setup('-5', '5', '-5', '5', '1'); for (const m of ['y=2^x', 'y=x²', 'y=sin x', 'y=x²-2x-3']) { const r = C.build({ id: 'l', area, cfg: c, items: pm(m).items, every: 'one', eqs: true }, mb), l = r.labels.find(l => l.tag === 'cp:l:eq'), top = Math.min(...r.objs.filter(o => /grid/.test(o.tag)).flatMap(o => o.pts.map(p => p[1])));
+    const yn = r.labels.find(l => l.text === 'y');
+    ok('只有一條線時式子在格子外面、不跟 y 連成一行 ' + m, l && (l.y + 5 <= top || l.y > top + 100) && !(Math.abs(l.y - yn.y) < 6 && l.x - yn.x < 24)); } }
+  for (const m of ['y=log_2 x y=√(x-1)', 'y=x² y=x²+1', 'y=2^x y=3^x', 'y=sin x y=cos x']) ok('兩條線很近也都標得到 ' + m, !B(m, { eqs: true }).lost);
+  eq('式子的文字留空格', [eqs('y=2 sin 3x 標式子'), eqs('y=log_2 3x 標式子')].map(a => a[a.length - 1].text), ['y=2sin 3x', 'y=log_2 3x']);
+  ok('轉不出點字時提醒', C.build({ id: 'l', area, cfg, items: pm('y=2^x 標式子').items, every: 'one' }, brl).notes.some(n => /轉不出點字/.test(n))); }
 
 console.log(fail ? `${fail} 項不通過` : '全部通過');
 process.exit(fail ? 1 : 0);
