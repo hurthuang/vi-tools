@@ -97,14 +97,14 @@ eq('交點式', quad('y=(x+1)(x-3)'), ['1 -2 -3']);
 eq('除以數字、小數', quad('y=x²/4 y=0.5x²'), ['1/4 0 0', '1/2 0 0']);
 eq('式子裡有空格', quad('y = x² - 2x - 3 V(1,-4) y=x² -2x'), ['1 -2 -3', 'point', '1 -2 0']);
 eq('消掉變直線', quad('y=(x+1)²-x²'), ['line']);
-eq('三次、除以 x、括號不對', pm('y=x²x y=1/x y=(x+1 y=2+').bad, ['y=x²x', 'y=1/x', 'y=(x+1 y=2+']);
+eq('三次、除以 x、括號不對', pm('y=x²x y=1/x y=(x+1 y=2+').bad, ['y=(x+1 y=2+']);
 eq('LaTeX 式子', quad(String.raw`y=\frac{1}{2}x^{2}-2x \(y = -\dfrac{1}{2} \left( x - 1 \right)^2 + 4\) $y=\frac{x^2}{4}$ y=\frac{-1}{2} (x-1)^{2}+\frac{-1}{2} y=\frac12x^2 y=1\frac{1}{2}x^2 y=2\cdot x^2`),
   ['1/2 -2 0', '-1/2 1 7/2', '1/4 0 0', '-1/2 1 -1', '1/2 0 0', '3/2 0 0', '2 0 0']);
 { const it = pm(String.raw`$A\left(\frac{1}{2},-\frac{3}{2}\right)$ B(1\frac{1}{4},\frac{-1}{2}) A'(1,2) \overline{AB} \overrightarrow{AB} 虛線 \(\overleftrightarrow{AB}\) A^{\prime}(0,1)`);
   eq('LaTeX 點、線', [it.bad, it.items.map(i => i.type === 'point' ? i.name + f(i.x) + ',' + f(i.y) : [i.pts.map(p => p.ref).join(''), !!i.from, !!i.to, !!i.dash])],
     [[], ['A1/2,-3/2', 'B5/4,-1/2', "A'1,2", ['AB', false, false, false], ['AB', false, true, false], ['AB', true, true, true], "A'0,1"]]); }
 eq('分數後面的點不會併進式子', pm(String.raw`y=\frac{1}{2} (1,2)`).items.map(i => i.type), ['line', 'point']);
-eq('不支援的 LaTeX', pm(String.raw`y=\sqrt{x}`).bad.length, 1);
+eq('不支援的 LaTeX', pm(String.raw`y=\int{x}`).bad.length, 1);
 eq('一次式照舊', pm('y=1又1/2x+1 y=(1/2)x').items.map(i => f(i.a)), ['3/2', '1/2']);
 
 const lines = (m, o = {}) => {
@@ -165,7 +165,7 @@ eq('雙曲線', [con('x²/9-y²/4=1'), con('y²/4-x²/9=1')], ['hyper 0 0 9 -4',
 eq('拋物線', [con('y²=4x'), con('(y-1)²=8(x+2)'), con('x=y²'), con('x²=4y')], ['hquad 1/4 0 0', 'hquad 1/8 -1/4 -15/8', 'hquad 1 0 0', 'quad 1/4 0 0']);
 eq('直線一般式', [con('2x+3y=6'), con('2x=5')], ['line -2/3 2', 'vline 5/2']);
 eq('LaTeX', [con(String.raw`\frac{x^{2}}{9}+\frac{y^{2}}{4}=1`), con(String.raw`$\frac{(x-1)^2}{9} - \frac{y^2}{4} = 1$`)], ['ellipse 0 0 9 4', 'hyper 1 0 9 -4']);
-ok('不能畫的有原因', ['xy=1', 'x²+y²=-1', 'x²+y²=0', 'x²=4', 'y=x³', 'y=√3x', 'y=1/x', 'y=x²x'].filter(s => s !== 'y=x³').every(s => pm(s).why.length === 1));
+ok('不能畫的有原因', ['xy=0', 'x²+xy+y²=1', 'x²+y²=-1', 'x²+y²=0', 'x²=4', 'y=sin', 'y=2z', 'y=√x²', 'y=sin x/2', 'y=(x+1', 'y=|x', 'y=log_1 x', 'y=sin^{-1}x', '2y=2^x', 'x²+y²=√5'].every(s => pm(s).why.length === 1));
 const D3 = v => Math.round(v.n / v.d * 1000) / 1000;
 eq('根號坐標', pm(String.raw`F(√5,0) (-2√3,1+√2) (\frac{\sqrt{5}}{2},-\sqrt5) (根號3,1)`).items.map(i => [D3(i.x), D3(i.y)]), [[2.236, 0], [-3.464, 2.414], [1.118, -2.236], [1.732, 1]]);
 eq('根號坐標點字', lab('F(√5,-2√3) 標坐標 (1-√5/2,3) 標坐標').map(l => l.brl), ['⠠⠁⠷⠜⠢⠻⠠⠀⠤⠆⠜⠒⠻⠾', '⠷⠂⠤⠹⠜⠢⠻⠌⠆⠼⠠⠀⠒⠾']);
@@ -216,6 +216,65 @@ eq('自動範圍：圓每格一樣', C.autoRange(pm('x²+y²=400 A(1,60)').items
     eq(`自動範圍 ${m}：自動標出都標得到`, C.withAuto(items, c, o).missed, []);
     ok(`自動範圍 ${m}：畫得出來`, !C.build({ id: 'r', area, cfg: c, items, every: 'one', ...o }, brl).error);
   } }
+
+// ── 一般函數、限制 x 的範圍 ──
+{ const F = (src, xs) => { const it = pm(src).items[0]; if (!it) return pm(src).why[0] || '看不懂'; const g = it.type === 'line' ? x => D3(it.a) * x + D3(it.b) : it.f; return [it.type, ...xs.map(x => { const v = g(x); return Number.isFinite(v) ? Math.round(v * 1000) / 1000 + 0 : null; })]; };
+  const T = [
+    ['y=2^x', [0, 3, -1], 1, 8, 0.5], ['y=2^-x', [1], 0.5], ['y=2^(x+1)-3', [1], 1], ['y = 2 ^ x - 1', [2], 3], ['y=(1/2)^x', [2], 0.25], ['y=-2^x', [2], -4], ['y=e^x', [0, 1], 1, 2.718], ['y=e^(-x^2)', [0, 1], 1, 0.368], ['y=3*2^x', [2], 12], ['y=1/2^x', [2], 0.25],
+    ['y=log x', [10, 100, 0], 1, 2, null], ['y=log_2 x', [8, -1], 3, null], ['y=log₂x', [8], 3], ['y=log_(1/2) x', [8], -3], ['y=log_2(x-1)', [9], 3], ['y=ln x', [1], 0], ['y=2log x+1', [10], 3], ['y=log_2 x-1', [8], 2],
+    ['y=√x', [4, -1], 2, null], ['y=√(x-1)', [5], 2], ['y=2√x+1', [9], 7], ['y=根號(4-x²)', [0, 2], 2, 0], ['y=∛x', [-8], -2], ['y=³√x', [27], 3], ['y=-√x', [4], -2],
+    ['y=|x|', [-3], 3], ['y=|x-1|', [-3], 4], ['y=||x|-2|', [1, 3], 1, 1], ['y=|x-1|+|x+1|', [0, 3], 2, 6], ['y=2|x| - 3', [2], 1], ['y=x|x|', [-2], -4], ['y=-|x|+2', [1], 1], ['y=|x²-4|', [0], 4],
+    ['y=x³', [2], 8], ['y=x^3-3x', [2], 2], ['y=x³ - 3x + 1', [1], -1], ['y=(x-1)(x+1)(x-2)', [0], 2], ['y=x⁴', [2], 16], ['y=x^20', [1], 1], ['y=x²x', [3], 27], ['y=-x³', [2], -8],
+    ['y=1/x', [2, 0], 0.5, null], ['y=1/(x-1)+2', [2], 3], ['y=(x+1)/(x-1)', [3], 2], ['y=1/x²', [2], 0.25], ['xy=6', [2, 0], 3, null], ['xy-2x+y=0', [1], 1], ['y=6/x', [3], 2],
+    ['y=sin x', [0, Math.PI / 2], 0, 1], ['y=2sin x+1', [Math.PI / 2], 3], ['y=2 sin 2x', [Math.PI / 4], 2], ['y=sin(x/2)', [Math.PI], 1], ['y=(sin x)/2', [Math.PI / 2], 0.5], ['y=sin²x', [Math.PI / 2], 1], ['y=sin² x+cos² x', [1], 1], ['y=sin(x)²', [1], 0.708], ['y=sin x cos x', [Math.PI / 4], 0.5], ['y=x sin x', [Math.PI / 2], 1.571], ['y=cos(x-π/2)', [Math.PI / 2], 1], ['y=sin πx', [0.5], 1], ['y=tan x', [Math.PI / 4], 1], ['y=-cos x', [0], -1], ['y=cos -x', [0], 1], ['y=arcsin x', [1], 1.571], ['y=sin 2(x+1)', [0], 0.909], ['f(x)=2^x', [3], 8], ['2^x=y', [3], 8],
+    [String.raw`y=2^{x+1}`, [1], 4], [String.raw`$y=\sqrt{x-1}$`, [5], 2], [String.raw`\(y=\log_{2} x\)`, [8], 3], [String.raw`y=\log_2(x+1)`, [7], 3], [String.raw`y=\left|x-1\right|`, [-1], 2], [String.raw`y=\frac{1}{x-1}`, [3], 0.5], [String.raw`y=\sin\frac{x}{2}`, [Math.PI], 1], [String.raw`y=\sin \frac{\pi}{2}x`, [1], 1], [String.raw`y=\left(\frac{1}{2}\right)^{x}`, [2], 0.25], [String.raw`y=\sqrt[3]{x}`, [8], 2], [String.raw`y=x^{3}-3x`, [2], 2], [String.raw`y=\sqrt{\frac{x}{2}}`, [8], 2], [String.raw`y=\sin^{2}x`, [Math.PI / 2], 1], [String.raw`y=2^{\frac{x}{2}}`, [4], 4]];
+  for (const [src, xs, ...want] of T) { eq('函數 ' + src, F(src, xs), ['func', ...want].map((v, i) => i ? v : pm(src).items[0]?.type === 'line' && src.includes('cos²') ? 'line' : v)); eq('函數 ' + src + ' 只有一項', [pm(src).items.length, pm(src).bad.length], [1, 0]); } }
+eq('還是直線、拋物線', ['y=√3x', 'y=2(x+1)', 'y=x²', 'y=π', 'y=√3x+√2'].map(s => pm(s).items[0].type), ['line', 'line', 'quad', 'line', 'line']);
+eq('同一行好幾個', pm('y=sin x y=cos x、y=|x| y=2^x A(1,2) -(0,0)-(1,1)-').items.map(i => i.type), ['func', 'func', 'func', 'func', 'point', 'chain']);
+const dom = m => pm(m).items.map(i => !i.dom ? '' : ['lo', 'hi'].map(k => i.dom[k] ? D3({ n: i.dom[k].v, d: 1 }) + (i.dom[k].closed ? '=' : '') : '').join('~'));
+eq('x 的範圍', [dom('y=x² (0<=x<3)'), dom('y=x²（0≦x≦3）'), dom('y=x², x>=0'), dom('y=2x+1 -1 <= x < 2'), dom('y=√x{x>1}'), dom('y=sin x (0≤x≤2π)'), dom('y=sin x，-π/2<x<1/2π'), dom('y=x² 3>x>1'), dom('y=x² 2<x'), dom(String.raw`y=x^2, \frac{1}{2}\le x\le 3`), dom(String.raw`$y=2^x \quad (0\leq x<\sqrt{5})$`), dom('y=x² (x<1) y=2-x (x≥1)')].map(a => a.join('/')),
+  ['0=~3', '0=~3=', '0=~', '-1=~2', '1~', '0=~6.283=', '-1.571~1.571', '1~3', '2~', '0.5=~3=', '0=~2.236', '~1/1=~']);
+ok('範圍的錯誤有說明', ['x≥0', 'x²+y²=9 (x>0)', 'y=x² (3<x<1)', 'y=x² (0<x>3)', 'A(1,2) x>0', 'y=x² (a<x<1)', 'y=x² x>0 x<3', 'y=x²\nx>0'].every(s => pm(s).why.length === 1));
+eq('範圍跟著式子拆行', C.toLines('y=x² (x<1)、y=2-x x>=1 A(1,1)'), 'y=x² (x<1)\ny=2-x (x≥1)\nA(1,1)');
+eq('拆行後再讀一樣', dom(C.toLines('y=x² -1<=x<1 y=2-x x>=1')), ['-1=~1', '1=~']);
+{ const E = m => { const L = lines(m); return L.marks.filter(q => q.type === 'ellipse').map(q => L.val([(q.pts[0][0] + q.pts[1][0]) / 2, (q.pts[0][1] + q.pts[1][1]) / 2]).join(',') + (q.fill ? '●' : '○')).sort(); };
+  eq('端點', [E('y=x² (0<=x<2)'), E('y=x² (x<1) y=2-x (x>=1)'), E('y=x (x<1) y=3 (x>1)'), E('y=1/x (x>0)'), E('y=x² (x≤3)'), E('y=2x (0<x<1) A(1,2)')], [['0,0●', '2,4○'], ['1,1●'], ['1,1○', '1,3○'], [], [], ['0,0○', '1,2●']]);
+  eq('不畫端點', [dots('y=sin x (0≤x<3)', { ends: false }), dots('y=sin x (0≤x<3)'), dots('y=x² (0≤x≤2) A(1,1)', { ends: false })], [0, 2, 1]);
+  eq('端點不算答案', C.answerText(pm('y=x² (0≤x≤2) A(1,1)').items), 'A（1，1）');
+  eq('頂點不在範圍裡不標', [dots('y=x² (1≤x≤2)', { vertex: true }), dots('y=x² (-1≤x≤2)', { vertex: true })], [2, 3]); }
+{ const pens = m => lines(m).marks.filter(q => q.type === 'pen').length;
+  eq('斷開的段數', ['y=1/x', 'y=tan x', 'y=log x', 'y=√x', 'y=2^x', 'y=x³-9x', 'y=1/x²', 'y=x² (0<x<2)', 'y=√(x²-4)'].map(pens), [2, 5, 1, 1, 1, 3, 2, 1, 2]); }
+for (const [m, F] of [['y=2^x', x => 2 ** x], ['y=1/x', x => 1 / x], ['y=x³-3x', x => x ** 3 - 3 * x], ['y=tan x', Math.tan], ['y=√x', Math.sqrt], ['y=log_2 x', Math.log2], ['y=3sin 4x', x => 3 * Math.sin(4 * x)], ['y=|x²-4|', x => Math.abs(x * x - 4)], ['y=√(9-x²) (-2≤x≤3)', x => Math.sqrt(9 - x * x)]]) {
+  const L = lines(m), pens = L.marks.filter(q => q.type === 'pen'), e = 0.6 / L.u;
+  ok(m + ' 照式子', pens.every(q => q.pts.every(p => { const x = (p[0] - L.ax) / L.u, y = (L.ay - p[1]) / L.u; const vs = [-1, -.5, 0, .5, 1].map(t => F(x + t * e)); const near = vs.filter(Number.isFinite); const lo = Math.min(...near) - e, hi = Math.max(...near) + e; return near.length && y >= lo - 1e-9 && y <= hi + 1e-9 || near.length < 5; })));
+  ok(m + ' 連續、在格子裡', pens.every(q => q.pts.every((p, i, a) => (!i || Math.max(Math.abs(p[0] - a[i - 1][0]), Math.abs(p[1] - a[i - 1][1])) <= 2) && Math.abs(p[0] - L.ax) <= 5 * L.u && Math.abs(p[1] - L.ay) <= 5 * L.u)));
+}
+eq('√x 從原點開始', lines('y=√x').marks.find(q => q.type === 'pen').pts[0].join(), (L => [L.ax, L.ay].join())(lines('y=√x')));
+eq('範圍外', C.outside(pm('y=2^x+9 y=x² (x>7) y=√(x-8) y=x').items, cfg), ['y=2^x+9', 'y=x² (x>7)', 'y=√(x-8)']);
+// π 的軸
+{ const c = C.setup('-2π', '2π', '-2', '2', 'π/2', '1');
+  eq('π 的軸', [c.x.n, D3(c.x.to), c.y.n], [8, 6.283, 4]);
+  const L = (m, o) => C.build({ id: 'l', area, cfg: c, items: pm(m).items, every: 1, grid: true, sign: true, ...o }, brl).labels;
+  const nums = (m, o) => L(m, o).filter(l => l.tag === 'cp:l:num' && /π/.test(l.text));
+  eq('π 的數字', nums('').map(l => l.text + ' ' + l.brl), ['-2π ⠤⠼⠆⠨⠏', '-3π/2 ⠤⠹⠒⠨⠏⠌⠆⠼', '-π ⠤⠨⠏', '-π/2 ⠤⠹⠨⠏⠌⠆⠼', 'π/2 ⠹⠨⠏⠌⠆⠼', 'π ⠨⠏', '3π/2 ⠹⠒⠨⠏⠌⠆⠼', '2π ⠼⠆⠨⠏']);
+  ok('曲線穿過 π 還是標得到', ['y=sin x', 'y=tan x', 'y=cos x'].every(m => ['π', '-π', '2π'].every(t => nums(m, { every: 'auto' }).some(l => l.text === t))));
+  eq('只標點的坐標', nums('A(π/2,1) B(-π,0)', { every: 'points' }).map(l => l.text), ['-π', 'π/2']);
+  eq('π 的坐標', L('(3π/2,-1) 標坐標').find(l => l.tag === 'cp:l:mark').brl, '⠷⠹⠒⠨⠏⠌⠆⠼⠠⠀⠤⠂⠾');
+  eq('邊上的點在範圍裡', C.outside(pm('A(2π,0) B(-2π,2) y=sin x').items, c), []);
+  eq('π 的答案', C.answerText(pm(String.raw`A(\frac{\pi}{2},1) B(-2π,0)`).items), 'A（2分之π，1）、B（負2π，0）');
+  ok('混用的錯誤', C.setup('-5', '5', '-2', '2', 'π/2').error && !C.setup('0', '2π', '-2', '2', 'π/2').error); }
+eq('自動範圍：函數', ['y=2^x', 'y=log_2 x', 'y=√(x-6)', 'y=1/x', 'y=1/(x-6)+8', 'y=x³-12x', 'y=|x-7|', 'y=2^(x-10)', 'y=x² (0≤x≤3)', 'y=2x+1 (0≤x≤10)', 'y=sin πx'].map(m => ar(m)),
+  ['-5~5 -5~5 1', '-5~5 -5~5 1', '-5~10 -5~5 1', '-5~5 -5~5 1', '-5~10 -5~9 1', '-5~5 -20~20 1/5', '-5~8 -5~8 1', '-2~12 -5~5 2/1', '-5~5 -5~10 1', '-2~12 -2~22 2', '-5~5 -5~5 1']);
+eq('自動範圍：三角函數', ['y=sin x', 'y=3cos 2x', 'y=sin(x/2)', 'y=tan x', 'y=sin x (0≤x≤2π)', 'y=2sin 3x+1', 'y=x (0≤x≤π)'].map(m => ar(m)),
+  ['-2π~2π -2~2 π/2/1', '-π~π -4~4 π/4/1', '-4π~4π -2~2 π/1', '-2π~2π -4~4 π/2/1', '-π/2~5π/2 -2~2 π/2/1', '-2π/3~2π/3 -2~4 π/6/1', '-π/2~3π/2 -2~4 π/2/1']);
+for (const m of ['y=2^x', 'y=100*2^x', 'y=2^(x-10)', 'y=log x', 'y=ln(x-50)', 'y=1/(x-1/3)²', 'y=1/x', 'xy=1000', 'y=x³-300x', 'y=√(100-x²)', 'y=sin x', 'y=sin 50x', 'y=sin(x/100)', 'y=tan 2x', 'y=sec x', 'y=x sin x', 'y=1000sin x', 'y=sin πx/1'.replace('/1', ''), 'y=e^(-x²)', 'y=x² (100≤x≤200)', 'y=2^x (x≤-3)', 'y=sin x (0≤x≤20π)', 'y=1/x (0<x<3)', 'y=x (x<0) y=sin x (0≤x≤π) y=2 (x>π)', 'y=arctan x', 'y=sin(1/x)', 'y=sin x A(100,2)', 'y=x²-3 (x>π/3)']) {
+  const items = pm(m).items, a = C.autoRange(items), c = C.setup(a.xFrom, a.xTo, a.yFrom, a.yTo, a.step, a.yStep);
+  ok('自動範圍 ' + m + '：' + JSON.stringify(a) + c.error, c.ok && c.x.n <= 30 && c.y.n <= 17);
+  if (!c.ok) continue;
+  eq('自動範圍 ' + m + '：看得到', C.outside(items, c), []);
+  const t0 = Date.now(), r = C.build({ id: 'r', area, cfg: c, items, every: 'one', sign: true }, brl);
+  ok('自動範圍 ' + m + '：畫得出來 ' + r.error + JSON.stringify(a), !r.error && Date.now() - t0 < 1500 && r.objs.every(q => q.pts.every(p => p.every(Number.isInteger))));
+}
 
 console.log(fail ? `${fail} 項不通過` : '全部通過');
 process.exit(fail ? 1 : 0);
