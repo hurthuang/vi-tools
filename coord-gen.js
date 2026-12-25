@@ -1,6 +1,8 @@
 // 坐標平面觸圖：x、y 範圍、每格、標記 → 觸圖製作的物件（pg.objs）與點字標籤
 //   座標單位是點（Tiger 20 dpi，一點 1.27 mm）。數字點字沿用 numline-gen.js（Nemeth 下位數字，負數 ⠤⠼⠒）
-//   標記：點「A(2,3)」「(2,3)」「○A(2,3)」、連線「A-B-C-A」「(0,0)-(2,3)」、直線「y=2x+1」「y=3」「x=-2」
+//   標記：點「A(2,3)」「(2,3)」「○A(2,3)」（後面加「標坐標」連坐標一起標）、連線「A-B-C-A」「(0,0)-(2,3)」、射線「A-B-」、直線「-A-B-」「y=2x+1」「y=3」「x=-2」、
+//     二次函數「y=x²-2x-3」「y=-1/2(x-1)²+4」「y=(x+1)(x-3)」；前面加「虛線」畫虛線（連線也可以寫「A..B」）
+//   x、y 每格可以不同（格子還是正方形，只是代表的數值不同）
 //   物件、標籤帶 tag「cp:<id>:<part>」（axis:x、axis:xr x 軸與箭頭、axis:y、axis:yt、grid 格線、tick 刻度、num 數字、o 原點、name 軸名、mark 標記）
 //   格線是灰色實線（高度 3）、在標籤與空心圈的地方斷開；刻度大小都一樣；跳著標數字時從 0 數起
 // 瀏覽器：window.CoordGen（要先載入 numline-gen.js）；node：module.exports
@@ -20,15 +22,41 @@
   const rd = Math.round;
   const sub = (a, b) => Q(a.n * b.d - b.n * a.d, a.d * b.d);
   const div = (a, b) => Q(a.n * b.d, a.d * b.n);
+  const add = (a, b) => Q(a.n * b.d + b.n * a.d, a.d * b.d);
+  const mul = (a, b) => Q(a.n * b.n, a.d * b.d);
   const val = a => a.n / a.d;
   const cmp = (a, b) => a.n * b.d - b.n * a.d;
 
   // ── 標記 ─────────────────────────────────────────────
-  const norm = s => String(s).trim()
+  // LaTeX → 這裡的寫法：\frac{1}{2} → 1/2、3\frac{1}{2} → 3又1/2、\overline{AB} → A-B、\overrightarrow{AB} → A-B-、\overleftrightarrow{AB} → -A-B-
+  function fromLatex(s) {
+    if (!/[\\$]/.test(s)) return s;
+    s = s.replace(/\\(?:quad|qquad)(?![a-z])/gi, '、')
+      .replace(/\\\((.*?)\\\)|\$\$?(.*?)\$\$?/g, (_, a, b) => ' ' + (a !== undefined ? a : b).replace(/\\ /g, '').replace(/\s+/g, '') + ' ')   // 算式裡的空格沒有意義
+      .replace(/\\[,;:! ]/g, '').replace(/\\(?:left|right|displaystyle)(?![a-z])\s*/gi, '')
+      .replace(/\\[dt]frac(?![a-z])/g, '\\frac').replace(/\s*\\(?:times|cdot)(?![a-z])\s*/g, '*')
+      .replace(/\^\s*\{?\s*\\prime\s*\}?/g, "'").replace(/\^\s*\{\s*2\s*\}/g, '^2')
+      .replace(/\\(overline|overrightarrow|overleftrightarrow)\s*\{\s*([A-Z]'?)\s*([A-Z]'?)\s*\}/g,
+        (_, k, a, b) => ' ' + (k === 'overleftrightarrow' ? '-' : '') + a + '-' + b + (k === 'overline' ? '' : '-') + ' ')
+      .replace(/\\frac\s*(\d)\s*(\d)/g, '\\frac{$1}{$2}');
+    // 分數由內往外換；後面接 x 或括號（不是坐標）的空格拿掉
+    const F = /(\d\s*)?\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}(\s+(?=x|\((?![^()]*,)))?/;
+    for (let m; (m = F.exec(s));) {
+      const [all, whole, n, d] = m, num = /^\s*\d+\s*$/.test(n) && /^\s*\d+\s*$/.test(d), before = s.slice(0, m.index).trimEnd().slice(-1);
+      const neg = /^\s*-\s*\d+\s*$/.test(n) && /^\s*\d+\s*$/.test(d) && !whole && /^[=,(，（]?$/.test(before);
+      const t = num || neg ? (n + '/' + d).replace(/\s/g, '') : '((' + n + ')/(' + d + '))';
+      s = s.slice(0, m.index) + (whole ? whole.trim() + (num ? '又' : '*') : '') + t + s.slice(m.index + all.length);
+    }
+    return s.replace(/[{}]/g, '');
+  }
+  const norm = s => fromLatex(String(s)).trim()
     .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
     .replace(/[Ａ-Ｚａ-ｚ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
     .replace(/[−－–—]/g, '-').replace(/[／]/g, '/').replace(/[．]/g, '.').replace(/[＝]/g, '=').replace(/[＋]/g, '+')
-    .replace(/[（]/g, '(').replace(/[）]/g, ')').replace(/[′’]/g, "'").replace(/[◯]/g, '○').replace(/[●]/g, '');
+    .replace(/[（]/g, '(').replace(/[）]/g, ')').replace(/[′’]/g, "'").replace(/[◯]/g, '○').replace(/[●]/g, '').replace(/[＾]/g, '^').replace(/\^\{?2\}?/g, '²')
+    // 式子裡的空格：「y = x² - 2x - 3」「y=x² -2x」；「虛線」「標坐標」跟著它的標記
+    .replace(/\s*=\s*/g, '=').replace(/\s*\+\s*/g, '+').replace(/\s+-\s+/g, '-').replace(/\s+-(?=[\dx])/g, '-')
+    .replace(/虛線[\s:：]*/g, '虛線').replace(/\s*標[坐座]標/g, '標坐標');
   // 括號外的空白、頓號、分號、逗號隔開；括號裡的逗號是坐標
   function splitTokens(s) {
     const out = []; let cur = '', depth = 0;
@@ -65,24 +93,53 @@
     out.push(cur);
     return out;
   }
-  // 一次式：y=2x+1、y=-x、y=1/2x-3、y=3 → { a, b }；x=-2 → { c }
-  function parseLinear(rhs) {
-    const s = rhs.replace(/\(([^()]+)\)x/g, '$1x');
-    const terms = s.match(/[+-]?[^+-]+/g);
-    if (!terms || terms.join('') !== s) return null;
-    let a = Q(0), b = Q(0);
-    for (const t of terms) {
-      if (/x$/i.test(t)) {
-        const c = t.slice(0, -1), v = c === '' || c === '+' ? Q(1) : c === '-' ? Q(-1) : parseNum(c.replace(/^\+/, ''));
-        if (!v) return null;
-        a = Q(a.n * v.d + v.n * a.d, a.d * v.d);
-      } else {
-        const v = parseNum(t.replace(/^\+/, ''));
-        if (!v) return null;
-        b =Q(b.n * v.d + v.n * b.d, b.d * v.d);
+  // x 的多項式（最多二次）→ [常數, 一次, 二次]；看不懂或超過二次 null
+  //   2x+1、-x、1/2x-3、3、x²-2x-3、-1/2(x-1)²+4、(x+1)(x-3)、x²/4；乘除從左到右算（1/2x 是二分之一 x）
+  function parsePoly(src) {
+    const toks = src.match(/\d+又\d+分之\d+|\d+又\d+\/\d+|\d+分之\d+|\d*\.\d+|\d+|[x²()+\-*×/]/gi);
+    if (!toks || toks.join('') !== src) return null;
+    let i = 0;
+    const times = (p, q) => {
+      const r = [Q(0), Q(0), Q(0)];
+      for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) {
+        const v = mul(p[j], q[k]);
+        if (v.n === 0) continue;
+        if (j + k > 2) throw new Error('次數太高');
+        r[j + k] = add(r[j + k], v);
       }
+      return r;
+    };
+    const factor = () => {
+      const t = toks[i++];
+      let p;
+      if (t === undefined) throw new Error('少了一項');
+      if (t === '(') { p = expr(); if (toks[i++] !== ')') throw new Error('少了右括號'); }
+      else if (/^x$/i.test(t)) p = [Q(0), Q(1), Q(0)];
+      else { const v = parseNum(t); if (!v) throw new Error('看不懂'); p = [v, Q(0), Q(0)]; }
+      if (toks[i] === '²') { i++; p = times(p, p); }
+      return p;
+    };
+    const term = () => {
+      let p = factor();
+      while (i < toks.length && !/^[+\-)]$/.test(toks[i])) {
+        const op = /^[*×/]$/.test(toks[i]) ? toks[i++] : '*', q = factor();
+        if (op !== '/') { p = times(p, q); continue; }
+        if (q[1].n || q[2].n || !q[0].n) throw new Error('除數要是數字');
+        p = p.map(c => div(c, q[0]));
+      }
+      return p;
+    };
+    function expr() {
+      let p = [Q(0), Q(0), Q(0)], first = true;
+      while (first || (i < toks.length && /^[+-]$/.test(toks[i]))) {
+        const s = /^[+-]$/.test(toks[i]) ? toks[i++] : '+';
+        const t = term();
+        p = p.map((c, k) => s === '-' ? sub(c, t[k]) : add(c, t[k]));
+        first = false;
+      }
+      return p;
     }
-    return { a, b };
+    try { const p = expr(); return i === toks.length ? p : null; } catch (e) { return null; }
   }
   // 一題的標記 → { items, bad }
   function parseMarks(text) {
@@ -96,17 +153,47 @@
     return { items, bad };
   }
   function parseMark(t) {
-    let m;
-    if ((m = /^y=(.+)$/i.exec(t))) { const l = parseLinear(m[1]); return l ? { type: 'line', a: l.a, b: l.b } : null; }
-    if ((m = /^x=(.+)$/i.exec(t))) { const c = parseNum(m[1]); return c ? { type: 'vline', c } : null; }
-    const parts = splitChain(t);
+    let m, dash = false;
+    if (t.startsWith('虛線')) { dash = true; t = t.slice(2); }
+    const D = o => dash ? Object.assign(o, { dash }) : o;
+    if ((m = /^y=(.+)$/i.exec(t))) {
+      const p = parsePoly(m[1]);
+      if (!p) return null;
+      return D(p[2].n ? { type: 'quad', a: p[2], b: p[1], c: p[0], dec: /\./.test(m[1]) } : { type: 'line', a: p[1], b: p[0] });
+    }
+    if ((m = /^x=(.+)$/i.exec(t))) { const c = parseNum(m[1]); return c ? D({ type: 'vline', c }) : null; }
+    if (/\.\./.test(t)) { dash = true; t = t.replace(/\.\./g, '-'); }
+    // 線段 A-B、射線 A-B-（從 A 經過 B）、直線 -A-B-：頭尾多的 - 表示那一端延長到格子邊緣
+    const parts = splitChain(t), from = parts.length > 2 && !parts[0], to = parts.length > 2 && !parts[parts.length - 1];
+    if (from) parts.shift();
+    if (to) parts.pop();
     if (parts.length >= 2) {
       const pts = parts.map(parsePointRef);
-      return pts.every(Boolean) ? { type: 'chain', pts } : null;
+      return pts.every(Boolean) ? D(Object.assign({ type: 'chain', pts }, from ? { from } : {}, to ? { to } : {})) : null;
     }
-    const p = parsePointRef(t);
-    return p && !p.ref ? Object.assign({ type: 'point' }, p) : null;
+    if (from || to || dash) return null;
+    const coord = t.endsWith('標坐標');
+    const p = parsePointRef(coord ? t.slice(0, -3) : t);
+    return p && !p.ref ? Object.assign({ type: 'point' }, p, coord ? { coord } : {}) : null;
   }
+
+  // 二次函數的頂點 → 點（坐標的寫法：式子有小數就寫小數，不然寫分數）
+  function vertexOf(q) {
+    const two = Q(2), x = div(Q(-q.b.n, q.b.d), mul(two, q.a)), y = add(q.c, div(mul(q.b, x), two));
+    const src = v => v.d === 1 ? String(v.n) : q.dec && Number.isInteger(val(v) * 1e4) ? String(val(v)) : v.n + '/' + v.d;
+    return { type: 'point', x, y, xs: src(x), ys: src(y), hollow: false, name: '', auto: true };
+  }
+  // 「自動標出頂點」：每條拋物線加上頂點（已經有同一點、頂點在範圍外的不加）
+  function withVertices(items, cfg) {
+    const out = items.slice();
+    for (const q of items) if (q.type === 'quad') {
+      const v = vertexOf(q);
+      if (!inside(v, cfg) || pointsOf(out).list.some(p => cmp(p.x, v.x) === 0 && cmp(p.y, v.y) === 0)) continue;
+      out.push(v);
+    }
+    return out;
+  }
+  const inside = (p, cfg) => cmp(p.x, cfg.x.from) >= 0 && cmp(p.x, cfg.x.to) <= 0 && cmp(p.y, cfg.y.from) >= 0 && cmp(p.y, cfg.y.to) <= 0;
 
   // 標記裡的點（有坐標的）＋名字 → 坐標
   function pointsOf(items) {
@@ -139,16 +226,27 @@
     return out.join('、');
   }
 
+  // 點旁邊的坐標：文字「(-3,4)」與 Nemeth 點字 ⠷⠤⠒⠠⠀⠲⠾（括號裡不用數字記號，逗號後空一方；同文字轉點字的坐標）
+  function coordLabel(p) {
+    const one = (v, src) => { const st = numStyle(src), o = { mixed: /又/.test(src), reduce: true, sign: false }; return [numText(v, st, o), numBraille(v, st, o)]; };
+    const [xt, xb] = one(p.x, p.xs), [yt, yb] = one(p.y, p.ys);
+    return { text: `(${xt},${yt})`, brl: '⠷' + xb + '⠠⠀' + yb + '⠾' };
+  }
+
   // ── 設定檢查 ─────────────────────────────────────────
-  // x、y 範圍與每格（文字）→ { ok, x:{from,to,n}, y:{from,to,n}, step, style } 或 { error }
-  function setup(xFrom, xTo, yFrom, yTo, stepS) {
+  // x、y 範圍與每格（文字；y 每格空白就跟 x 一樣）→ { ok, x:{from,to,n,step,style}, y:{…}, step, style } 或 { error }
+  function setup(xFrom, xTo, yFrom, yTo, stepS, yStepS) {
+    const same = !String(yStepS || '').trim();
+    if (same) yStepS = stepS;
     const sx = NL.setup(xFrom, xTo, stepS);
     if (sx.error) return { error: 'x 軸：' + sx.error.replace('起點', '最小').replace('終點', '最大').replace('終點要比起點大', '最大要比最小大') };
-    const sy = NL.setup(yFrom, yTo, stepS);
+    const sy = NL.setup(yFrom, yTo, yStepS);
     if (sy.error) return { error: 'y 軸：' + sy.error.replace('起點', '最小').replace('終點', '最大').replace('終點要比起點大', '最大要比最小大') };
     if (sx.n > MAX_STEPS || sy.n > MAX_STEPS) return { error: `格子太多了（每個方向最多 ${MAX_STEPS} 格）` };
-    return { ok: true, x: { from: sx.from, to: sx.to, n: sx.n }, y: { from: sy.from, to: sy.to, n: sy.n }, step: sx.step,
-      style: numStyle(xFrom, xTo, yFrom, yTo, stepS) };
+    const style = numStyle(xFrom, xTo, yFrom, yTo, stepS);
+    return { ok: true, step: sx.step, style,
+      x: { from: sx.from, to: sx.to, n: sx.n, step: sx.step, style: same ? style : numStyle(xFrom, xTo, stepS) },
+      y: { from: sy.from, to: sy.to, n: sy.n, step: sy.step, style: same ? style : numStyle(yFrom, yTo, yStepS) } };
   }
   // 超出範圍的點、沒經過格子的直線
   function outside(items, cfg) {
@@ -159,8 +257,27 @@
       if (it.type === 'chain' && it.pts.some(p => !p.ref && !(inX(p.x) && inY(p.y)))) out.push(it.src);
       if (it.type === 'vline' && !inX(it.c)) out.push(it.src);
       if (it.type === 'line' && !lineClip(it, cfg)) out.push(it.src);
+      if (it.type === 'quad' && !quadRuns(it, cfg).length) out.push(it.src);
     }
     return out;
+  }
+  // 拋物線在格子裡的部分：[[x 起, x 迄], …]（數值；兩邊超出上下範圍時分成幾段）
+  function quadRuns(it, cfg) {
+    const a = val(it.a), b = val(it.b), c = val(it.c), x0 = val(cfg.x.from), x1 = val(cfg.x.to), y0 = val(cfg.y.from), y1 = val(cfg.y.to);
+    const cuts = [x0, x1];
+    for (const k of [y0, y1]) {
+      const D = b * b - 4 * a * (c - k);
+      if (D > 0) for (const s of [-1, 1]) { const x = (-b + s * Math.sqrt(D)) / (2 * a); if (x > x0 && x < x1) cuts.push(x); }
+    }
+    cuts.sort((p, q) => p - q);
+    const runs = [];
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      const u = cuts[k], v = cuts[k + 1], m = (u + v) / 2, y = (a * m + b) * m + c;
+      if (v - u < 1e-9 || y < y0 || y > y1) continue;
+      const last = runs[runs.length - 1];
+      if (last && u - last[1] < 1e-9) last[1] = v; else runs.push([u, v]);
+    }
+    return runs;
   }
   // y = ax + b 在格子裡的那一段（數值）→ [[x1,y1],[x2,y2]] 或 null
   function lineClip(it, cfg) {
@@ -202,19 +319,28 @@
   const hit = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
   const grow = (r, g) => [r[0] - g, r[1] - g, r[2] + g, r[3] + g];
   const segHitsRect = (p, q, r) => !!inRect(p, q, r);
+  // 從 p 經過 q 一直延長到方框邊緣的點
+  function extend(p, q, [x0, y0, x1, y1]) {
+    const d = [q[0] - p[0], q[1] - p[1]];
+    let t = Infinity;
+    for (const [v, s, lo, hi] of [[d[0], p[0], x0, x1], [d[1], p[1], y0, y1]]) if (v) t = Math.min(t, ((v > 0 ? hi : lo) - s) / v);
+    return t === Infinity || t <= 1 ? q : [p[0] + d[0] * t, p[1] + d[1] * t];
+  }
 
   // ── 畫 ───────────────────────────────────────────────
-  // opts = { id, area:{x,y,w,h}, cfg (setup 的結果), items, every:'one'|'points'|'auto'|'none'|數字, grid, sign, dx?, dy?（整個平面搬多少） }
+  // opts = { id, area:{x,y,w,h}, cfg (setup 的結果), items, every:'one'|'points'|'auto'|'none'|數字, grid, sign,
+  //            vertex（自動標出頂點）、ptLabel:'name'|'coord'（點旁邊標名字，或名字和坐標）, dx?, dy?（整個平面搬多少） }
   //   brl = { toBraille(text), brlWidth(brl), height }
-  //   回傳 { objs, labels, unit } 或 { error }
+  //   回傳 { objs, labels, unit, tips, notes（要提醒老師的事） } 或 { error }
   function build(opts, brl) {
-    const { id, cfg, items = [], area } = opts, tag = p => `cp:${id}:${p}`;
+    const { id, cfg, area } = opts, tag = p => `cp:${id}:${p}`;
     const o = { mixed: true, reduce: false, sign: opts.sign };
-    const bh = brl.height, step = cfg.step;
+    const items = opts.vertex ? withVertices(opts.items || [], cfg) : opts.items || [];
+    const bh = brl.height, xStep = cfg.x.step, yStep = cfg.y.step, notes = [];
     const xs = [], ys = [];
-    for (let k = 0; k <= cfg.x.n; k++) xs.push(Q(cfg.x.from.n * step.d + step.n * k * cfg.x.from.d, cfg.x.from.d * step.d));
-    for (let k = 0; k <= cfg.y.n; k++) ys.push(Q(cfg.y.from.n * step.d + step.n * k * cfg.y.from.d, cfg.y.from.d * step.d));
-    const xb = xs.map(v => numBraille(v, cfg.style, o)), yb = ys.map(v => numBraille(v, cfg.style, o));
+    for (let k = 0; k <= cfg.x.n; k++) xs.push(add(cfg.x.from, mul(xStep, Q(k))));
+    for (let k = 0; k <= cfg.y.n; k++) ys.push(add(cfg.y.from, mul(yStep, Q(k))));
+    const xb = xs.map(v => numBraille(v, cfg.x.style, o)), yb = ys.map(v => numBraille(v, cfg.y.style, o));
     const xw = xb.map(b => brl.brlWidth(b)), yw = yb.map(b => brl.brlWidth(b));
     const ix0 = xs.findIndex(v => v.n === 0), iy0 = ys.findIndex(v => v.n === 0);
     // 軸的位置：範圍有 0 就在 0，不然在左邊、下面
@@ -234,8 +360,8 @@
     const dx = rd(opts.dx || 0), dy = rd(opts.dy || 0);
     const gl = area.x + ML + rd((area.w - ML - MR - gw) / 2) + dx, gt = area.y + MT + rd((area.h - MT - MB - gh) / 2) + dy;
     const gr = gl + gw, gb = gt + gh;
-    const X = v => gl + val(div(sub(v, cfg.x.from), step)) * unit;
-    const Y = v => gb - val(div(sub(v, cfg.y.from), step)) * unit;
+    const X = v => gl + val(div(sub(v, cfg.x.from), xStep)) * unit;
+    const Y = v => gb - val(div(sub(v, cfg.y.from), yStep)) * unit;
     const ax = gl + kx * unit, ay = gb - ky * unit;     // y 軸的 x、x 軸的 y
 
     // 標數字：'one' 只標 0 旁邊那一格（1）；'points' 只標點的坐標對應的刻度；'auto'、數字是跳著標，從 0 數起
@@ -253,14 +379,49 @@
     const { list: pts, named } = pointsOf(items);
     const P = p => p.ref ? named[p.ref] : p;
     const pxOf = p => [rd(X(p.x)), rd(Y(p.y))];
-    const dots = pts.map(p => ({ c: pxOf(p), hollow: p.hollow, name: p.name }));
+    // 數值 → 像素（不取整）
+    const px = x => gl + (x - val(cfg.x.from)) / val(xStep) * unit, py = y => gb - (y - val(cfg.y.from)) / val(yStep) * unit;
+    // 同一點寫兩次（例：連線寫坐標又回到原點）只畫一次
+    const dots = [];
+    for (const p of pts) {
+      const old = dots.find(d => cmp(d.p.x, p.x) === 0 && cmp(d.p.y, p.y) === 0 && (!d.name || !p.name || d.name === p.name));
+      if (old) { old.name = old.name || p.name; old.hollow = old.hollow || p.hollow; old.coord = old.coord || p.coord; }
+      else dots.push({ p, c: pxOf(p), hollow: p.hollow, name: p.name, coord: p.coord });
+    }
     const ringBoxes = dots.filter(d => d.hollow).map(d => [d.c[0] - RING_R - 1, d.c[1] - RING_R - 1, d.c[0] + RING_R + 1, d.c[1] + RING_R + 1]);
     const dotBoxes = dots.map(d => { const r = (d.hollow ? RING_R : DOT_R) + 1; return [d.c[0] - r, d.c[1] - r, d.c[0] + r, d.c[1] + r]; });
-    const segs = [];     // 連線與直線（像素），之後畫
+    const drawn = [], curves = [];     // 連線與直線、拋物線（像素），之後畫
+    const segs = [];                   // 標籤要避開的線段（含拋物線的小段）
+    const line = (p, q, dash) => { const s = [p.map(rd), q.map(rd)]; segs.push(s); drawn.push({ s, dash: !!dash }); };
+    const box = [gl, gt, gr, gb];
     for (const it of items) {
-      if (it.type === 'chain') for (let j = 0; j + 1 < it.pts.length; j++) segs.push([pxOf(P(it.pts[j])), pxOf(P(it.pts[j + 1]))]);
-      if (it.type === 'line') { const c = lineClip(it, cfg); if (c) segs.push(c.map(([x, y]) => [rd(gl + (x - val(cfg.x.from)) / val(step) * unit), rd(gb - (y - val(cfg.y.from)) / val(step) * unit)])); }
-      if (it.type === 'vline') segs.push([[rd(X(it.c)), gt], [rd(X(it.c)), gb]]);
+      if (it.type === 'chain') {
+        const ps = it.pts.map(p => { const q = P(p); return [X(q.x), Y(q.y)]; }), last = ps.length - 1;
+        for (let j = 0; j < last; j++)
+          line(j === 0 && it.from ? extend(ps[1], ps[0], box) : ps[j], j + 1 === last && it.to ? extend(ps[j], ps[last], box) : ps[j + 1], it.dash);
+      }
+      if (it.type === 'line') { const c = lineClip(it, cfg); if (c) line([px(c[0][0]), py(c[0][1])], [px(c[1][0]), py(c[1][1])], it.dash); }
+      if (it.type === 'vline') line([X(it.c), gt], [X(it.c), gb], it.dash);
+      if (it.type === 'quad') {
+        const a = val(it.a), b = val(it.b), c = val(it.c);
+        for (const [u, v] of quadRuns(it, cfg)) {
+          // 每一小段左右、上下都不超過約 1 點
+          const pl = [], d = val(xStep) / unit, sl = val(xStep) / val(yStep);
+          const put = x => { const q = [rd(px(x)), rd(py((a * x + b) * x + c))], e = pl[pl.length - 1]; if (!e || e[0] !== q[0] || e[1] !== q[1]) pl.push(q); };
+          for (let x = u; x < v; x += d * 0.5 / Math.max(1, Math.abs(2 * a * x + b) * sl)) put(x);
+          put(v);
+          curves.push({ pts: pl, dash: !!it.dash });
+          for (let k = 0; k + 1 < pl.length; k++) segs.push([pl[k], pl[k + 1]]);
+        }
+      }
+    }
+    // 拋物線貼著 x 軸太長（頂點在軸上、開口又大）：摸起來和軸分不開
+    const nearAxis = iy0 >= 0 && curves.some(({ pts: pl }) => new Set(pl.filter(q => Math.abs(q[1] - ay) <= AXIS_THICK + 1).map(q => q[0])).size > 24);
+    if (nearAxis) notes.push('拋物線有一段貼著 x 軸，摸起來可能分不開（可以縮小範圍，或把 y 每格改小）');
+    if (items.filter(it => it.type === 'quad').length > 2) notes.push('同一張圖超過兩條拋物線，頂點附近可能太擠');
+    if (opts.vertex) {
+      const out = items.filter(it => it.type === 'quad' && !inside(vertexOf(it), cfg));
+      if (out.length) notes.push('頂點在範圍外，沒有標：' + out.map(it => it.src).join('、'));
     }
 
     // 標籤：先放的優先，後放的撞到就不放
@@ -277,31 +438,46 @@
     if (ix0 >= 0 && iy0 >= 0) place('O', oName, ax - TICK - GAP - oW + 1, ay + TICK + GAP - 1, 'o', true);
     // 點的名字：右上、左上、右下、左下，挑不撞到別的標籤、軸、線的
     const axisLines = [[[gl, ay], [gr, ay]], [[ax, gt], [ax, gb]]];
-    for (const d of dots) if (d.name) {
-      const b = brl.toBraille(d.name), w = brl.brlWidth(b), off = (d.hollow ? RING_R : DOT_R) + 2;
-      const cands = [[d.c[0] + off, d.c[1] - off - bh + 1], [d.c[0] - off - w + 1, d.c[1] - off - bh + 1], [d.c[0] + off, d.c[1] + off], [d.c[0] - off - w + 1, d.c[1] + off]];
-      const okBox = ([x, y]) => {
-        const r = [x, y, x + w - 1, y + bh - 1], g = grow(r, 1);
-        return x >= area.x && y >= area.y && r[2] < area.x + area.w && r[3] < area.y + area.h
-          && !boxes.some(q => hit(g, q)) && !dotBoxes.some(q => hit(g, q))
-          && !axisLines.concat(segs).some(([p, q]) => segHitsRect(p, q, g));
+    //   四個角都不行再試正上、正下、正右、正左；要標坐標卻放不下時只標名字
+    const noRoom = [];
+    dots.forEach((d, di) => {
+      const nameB = d.name ? brl.toBraille(d.name) : '', off = (d.hollow ? RING_R : DOT_R) + 2;
+      const put = (text, b, force) => {
+        const w = brl.brlWidth(b), [cx, cy] = d.c, L = cx - off - w + 1, R = cx + off, T = cy - off - bh + 1, B = cy + off, mx = rd(cx - w / 2), my = rd(cy - bh / 2);
+        const cands = [[R, T], [L, T], [R, B], [L, B], [mx, T], [mx, B], [R, my], [L, my]];
+        const okBox = ([x, y]) => {
+          const r = [x, y, x + w - 1, y + bh - 1], g = grow(r, 1);
+          return x >= area.x && y >= area.y && r[2] < area.x + area.w && r[3] < area.y + area.h
+            && !boxes.some(q => hit(g, q)) && !dotBoxes.some((q, k) => k !== di && hit(g, q))
+            && !axisLines.concat(segs).some(([p, q]) => segHitsRect(p, q, g));
+        };
+        const at = cands.find(okBox) || (force ? cands[0] : null);
+        return !!at && place(text, b, at[0], at[1], 'mark', true);
       };
-      const at = cands.find(okBox) || cands[0];
-      place(d.name, b, at[0], at[1], 'mark', true);
-    }
+      if (d.coord || opts.ptLabel === 'coord') {
+        const c = coordLabel(d.p);
+        if (put(d.name + c.text, nameB + c.brl)) return;
+        noRoom.push(d.name + c.text);
+      }
+      if (d.name) put(d.name, nameB, true);
+    });
+    if (noRoom.length) notes.push('旁邊放不下坐標，沒有標：' + noRoom.join('、'));
     // 刻度數字：x 在 x 軸下方、y 在 y 軸左邊；碰到點、連線、直線時改放 x 軸上方、y 軸右邊，還是碰到就不標（線不斷開）；0 不標（原點有 O）
-    for (let k = 0; k <= cfg.x.n; k++) {
-      if (k === kx || !xLab(k)) continue;
+    //   只標 1 時那一格放不下，改標旁邊的（2、-1、3、-2），軸上至少有一個數字看得出每格多少
+    const eachNum = (kz, n, want, put) => {
+      if (opts.every === 'one') { [1, 2, -1, 3, -2].map(d => kz + d).filter(k => k >= 0 && k <= n).some(put); return; }
+      for (let k = 0; k <= n; k++) if (k !== kz && want(k)) put(k);
+    };
+    eachNum(kx, cfg.x.n, xLab, k => {
       const x = gl + k * unit;
-      const t = numText(xs[k], cfg.style, o), lx = rd(x - xw[k] / 2);
-      place(t, xb[k], lx, ay + TICK + GAP, 'num') || place(t, xb[k], lx, ay + RING_R + GAP + 2, 'num') || place(t, xb[k], lx, ay - TICK - GAP - bh + 1, 'num');   // 點在軸上時往下移一點
-    }
-    for (let k = 0; k <= cfg.y.n; k++) {
-      if (k === ky || !yLab(k)) continue;
+      const t = numText(xs[k], cfg.x.style, o), lx = rd(x - xw[k] / 2);
+      return place(t, xb[k], lx, ay + TICK + GAP, 'num') || place(t, xb[k], lx, ay + RING_R + GAP + 2, 'num') || place(t, xb[k], lx, ay - TICK - GAP - bh + 1, 'num');   // 點在軸上時往下移一點
+    });
+    eachNum(ky, cfg.y.n, yLab, k => {
       const y = gb - k * unit;
-      const t = numText(ys[k], cfg.style, o), ly = rd(y - bh / 2);
-      place(t, yb[k], ax - TICK - GAP - yw[k], ly, 'num') || place(t, yb[k], ax - RING_R - GAP - 2 - yw[k], ly, 'num') || place(t, yb[k], ax + TICK + GAP, ly, 'num');
-    }
+      const t = numText(ys[k], cfg.y.style, o), ly = rd(y - bh / 2);
+      return place(t, yb[k], ax - TICK - GAP - yw[k], ly, 'num') || place(t, yb[k], ax - RING_R - GAP - 2 - yw[k], ly, 'num') || place(t, yb[k], ax + TICK + GAP, ly, 'num');
+    });
 
     // 物件
     const objs = [];
@@ -325,15 +501,24 @@
     for (let k = 0; k <= cfg.x.n; k++) { const x = gl + k * unit; if (k !== kx && !onDot(x, ay)) push('line', [x, ay - TICK], [x, ay + TICK], 1, false, 'tick'); }
     for (let k = 0; k <= cfg.y.n; k++) { const y = gb - k * unit; if (k !== ky && !onDot(ax, y)) push('line', [ax - TICK, y], [ax + TICK, y], 1, false, 'tick'); }
     // 連線、直線：空心圈裡斷開
-    const mark = o2 => objs.push(Object.assign(o2, { dash: false, tag: tag('mark') }));
-    for (const [p, q] of segs) for (const [u, v] of clipOut(p, q, ringBoxes)) mark({ type: 'line', pts: [u, v], thick: LINE_THICK });
+    const mark = o2 => objs.push(Object.assign({ dash: false }, o2, { tag: tag('mark') }));
+    for (const { s: [p, q], dash } of drawn) for (const [u, v] of clipOut(p, q, ringBoxes)) mark({ type: 'line', pts: [u, v], thick: LINE_THICK, dash });
+    const inRing = ([x, y]) => ringBoxes.some(r => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]);
+    for (const { pts: pl, dash } of curves) {
+      let run = [];
+      for (const q of pl.concat([null])) {
+        if (q && !inRing(q)) { run.push(q); continue; }
+        if (run.length > 1) mark({ type: 'pen', pts: run, thick: LINE_THICK, dash });
+        run = [];
+      }
+    }
     // 點
     for (const d of dots) {
       const [x, y] = d.c;
       if (d.hollow) mark({ type: 'ellipse', pts: [[x - RING_R, y - RING_R], [x + RING_R, y + RING_R]], thick: 1 });
       else mark({ type: 'ellipse', pts: [[x - DOT_R, y - DOT_R], [x + DOT_R, y + DOT_R]], thick: 1, fill: 7 });
     }
-    return { objs, labels, unit, tips: { x: [gr + EXT, ay], y: [ax, gt - EXT] } };
+    return { objs, labels, unit, notes, tips: { x: [gr + EXT, ay], y: [ax, gt - EXT] } };
   }
 
   // 頁面上某個平面的兩個箭頭尖端（搬過也對）
@@ -344,7 +529,7 @@
   const strip = (arr, id) => arr.filter(o => !(o.tag && o.tag.startsWith(`cp:${id}:`)));
   const planeOf = o => { const m = /^cp:([^:]+):/.exec((o && o.tag) || ''); return m ? m[1] : null; };
 
-  const api = { parseMarks, undefinedNames, answerText, setup, outside, build, locate, strip, planeOf };
+  const api = { parseMarks, undefinedNames, answerText, withVertices, setup, outside, build, locate, strip, planeOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CoordGen = api;
 })(typeof window !== 'undefined' ? window : globalThis);

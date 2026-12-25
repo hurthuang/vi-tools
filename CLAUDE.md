@@ -1132,7 +1132,7 @@ wordsign、B&B 等）做往返測試，除了上述兩個發現以外全部正�
 - [觸摸圖：畫的圖形是物件、編輯檔 .tactile](docs/notes/tactile-objects.md)：`pg.objs`、點選與對齊、浮動選取帶物件、編輯檔格式
 - [觸圖製作的時鐘](docs/notes/tactile-clock.md)：clock-gen.js（時間 → 鐘面物件、改時間）、「🕒 時鐘」對話框、`pg.clocks` 與物件 tag、答案清單；檢查 tools/check-clock.mjs
 - [觸圖製作的數線](docs/notes/tactile-numline.md)：numline-gen.js（範圍、點、不等式範圍、跳躍 → 物件；Nemeth 數字點字）、「📏 數線」對話框、`pg.numlines` 與物件 tag、改內容；檢查 tools/check-numline.mjs
-- [觸圖製作的坐標平面](docs/notes/tactile-coord.md)：coord-gen.js（x、y 範圍、點、連線、直線 → 物件；數字點字用 numline-gen.js）、「📐 坐標」對話框、`pg.coords` 與物件 tag、改內容；檢查 tools/check-coord.mjs
+- [觸圖製作的坐標平面](docs/notes/tactile-coord.md)：coord-gen.js（x、y 範圍、點、線段／射線／直線、拋物線 → 物件；數字點字用 numline-gen.js）、「📐 坐標」對話框、`pg.coords` 與物件 tag、改內容；檢查 tools/check-coord.mjs
 - [觸圖製作的幾何圖形](docs/notes/tactile-geo.md)：geo-gen.js（點、連線、正多邊形、三角形邊長、圓、邊上的點、直角／角／等長記號、邊長 → 物件與點字標籤）、「🔺 幾何圖形」對話框、`pg.geos` 與物件 tag `gd:`、改內容；檢查 tools/check-geo.mjs
 - [觸圖製作的統計圖](docs/notes/tactile-bar.md)：barchart-gen.js（長條圖直的／橫的、折線圖、直方圖＋次數分配折線；灰色格線、省略記號）、「📊 統計圖」對話框、`pg.bars` 與物件 tag、改內容；檢查 tools/check-bar.mjs
 - [觸圖製作的圓餅圖](docs/notes/tactile-pie.md)：piechart-gen.js（項目與數值 → 圓、分隔線、標籤、花紋起點）、「🥧 圓餅圖」對話框、`pg.pies`、花紋用填色（改內容時清掉重填）；檢查 tools/check-pie.mjs

@@ -469,16 +469,17 @@
     <div class="nl-range">
       <label for="cpXFrom">x 從</label> <input id="cpXFrom" type="text" value="-5">
       <label for="cpXTo">到</label> <input id="cpXTo" type="text" value="5">
+      <label for="cpStep">x 每格</label> <input id="cpStep" type="text" value="1" aria-describedby="cpRangeHint">
     </div>
     <div class="nl-range">
       <label for="cpYFrom">y 從</label> <input id="cpYFrom" type="text" value="-5">
       <label for="cpYTo">到</label> <input id="cpYTo" type="text" value="5">
-      <label for="cpStep">每格</label> <input id="cpStep" type="text" value="1" aria-describedby="cpRangeHint">
+      <label for="cpYStep">y 每格</label> <input id="cpYStep" type="text" value="" aria-describedby="cpRangeHint">
     </div>
-    <p id="cpRangeHint" class="muted" style="margin:2px 0 8px">例：x、y 都從 -5 到 5 每格 1（四個象限）；都從 0 到 10（只有第一象限）。</p>
+    <p id="cpRangeHint" class="muted" style="margin:2px 0 8px">例：x、y 都從 -5 到 5 每格 1（四個象限）；都從 0 到 10（只有第一象限）。y 每格空白就跟 x 一樣；y 的數值很大時（例：y=x²）可以把 y 每格改大。</p>
     <label for="cpMarks" id="cpMarksLabel">標記（一行一題，一題一頁）</label>
     <textarea id="cpMarks" rows="3" aria-describedby="cpMarksHint"></textarea>
-    <p id="cpMarksHint" class="muted" style="margin:2px 0 8px">點：A(2,3)、(2,3)、○A(2,3)（空心）。連線：A-B-C-A（用前面的點）、(0,0)-(2,3)。直線：y=2x+1、y=-1/2x+3、y=3、x=-2。同一題的標記用空格或頓號隔開；打「空白」產生只有格子的坐標平面。</p>
+    <p id="cpMarksHint" class="muted" style="margin:2px 0 8px">點：A(2,3)、(2,3)、○A(2,3)（空心）。線段、連線：A-B、A-B-C-A（用前面的點）、(0,0)-(2,3)。射線：A-B-（從 A 經過 B）。直線：-A-B-、y=2x+1、y=3、x=-2。拋物線：y=x²-2x-3、y=-1/2(x-1)^2+4、y=(x+1)(x-3)。式子也可以用 LaTeX：y=\frac{1}{2}x^{2}。前面加「虛線」畫虛線：虛線 x=1。點的後面加「標坐標」連坐標一起標：A(1,2) 標坐標。同一題的標記用空格或頓號隔開；打「空白」產生只有格子的坐標平面。</p>
     <div id="cpNewOpts">
       <fieldset><legend>放在</legend>
         <label><input type="radio" name="cpWhere" value="new" checked> 新的頁面（一題一頁，插在目前這頁後面）</label>
@@ -487,6 +488,8 @@
       <div class="field"><label for="cpStart">題號從</label><input id="cpStart" type="number" min="1" step="1" value="1" style="width:80px"></div>
       <label class="chk"><input type="checkbox" id="cpAns"> 標題寫上答案（練習用，例：第1題 A（2，3））</label>
     </div>
+    <div class="field"><label for="cpPtLabel">點旁邊標</label><select id="cpPtLabel"><option value="name">名字</option><option value="coord">名字和坐標</option></select></div>
+    <label class="chk"><input type="checkbox" id="cpVertex"> 自動標出拋物線的頂點</label>
     <label class="chk"><input type="checkbox" id="cpGrid" checked> 畫格線（灰色、比軸低）</label>
     <div class="field"><label for="cpEvery">標數字</label><select id="cpEvery"><option value="one">只標 1（x、y 軸各標一格）</option><option value="points">只標點的坐標</option><option value="auto">每格都標（放不下就跳著標）</option><option value="1">每一格</option><option value="2">每 2 格</option><option value="5">每 5 格</option><option value="none">不標</option></select></div>
     <label class="chk"><input type="checkbox" id="cpSign" checked> 數字前面加數字記號 ⠼</label>
@@ -2596,7 +2599,7 @@
     if (o.type === 'pen') {
       if (o.pts.length === 1) return [o.pts[0]];
       for (let k = 0; k + 1 < o.pts.length; k++) seg(o.pts[k][0], o.pts[k][1], o.pts[k + 1][0], o.pts[k + 1][1]);
-      return path;
+      return o.dash ? path.filter((_, k) => k % 7 < 4) : path;   // 手畫的沒有虛線；坐標平面的「虛線 y=x²」才有
     }
     const [[x0, y0], [x1, y1]] = o.pts, dx = x1 - x0, dy = y1 - y0;
     if (o.type === 'line' || o.type === 'arrow') {
@@ -3734,19 +3737,27 @@
   nlDlg.addEventListener('cancel', e => { e.preventDefault(); closeNlDlg(); });
 
   // ── 坐標平面：輸入範圍與標記產生坐標平面（coord-gen.js；docs/notes/tactile-coord.md） ──
-  //   pg.coords = [{ id, xFrom, xTo, yFrom, yTo, step, marks, every, grid, sign, ans }]（範圍、marks 是輸入的文字）
+  //   pg.coords = [{ id, xFrom, xTo, yFrom, yTo, step, yStep, marks, every, ptLabel, vertex, grid, sign, ans }]（範圍、marks 是輸入的文字；舊檔沒有 yStep、ptLabel、vertex）
   //   物件、標籤帶 tag「cp:<id>:…」；x 軸箭頭（axis:xr）刪掉了就不算；改內容照原來的位置重畫（搬過的也照搬過的位置）
   const cpDlg = $('#cpDlg');
   const CP_KEY = 'tactile-coord-opts';
   const cpsOf = pg => pg.coords || (pg.coords = []);
   const liveCps = pg => cpsOf(pg).filter(c => objsOf(pg).some(o => o.tag === `cp:${c.id}:axis:xr`));
-  const cpCfg = c => CoordGen.setup(c.xFrom, c.xTo, c.yFrom, c.yTo, c.step);
-  const cpAnswer = c => c.marks.trim() ? CoordGen.answerText(CoordGen.parseMarks(c.marks).items) : '';
+  const cpCfg = c => CoordGen.setup(c.xFrom, c.xTo, c.yFrom, c.yTo, c.step, c.yStep);
+  const cpAnswer = c => {
+    if (!c.marks.trim()) return '';
+    const { items } = CoordGen.parseMarks(c.marks), cfg = c.vertex ? cpCfg(c) : null;
+    return CoordGen.answerText(cfg && cfg.ok ? CoordGen.withVertices(items, cfg) : items);
+  };
+  const cpNotes = rs => { const n = [...new Set(rs.flatMap(r => r.notes || []))]; return n.length ? '。⚠ ' + n.join('；') : ''; };
   let cpMode = 'new', cpOpener = null, cpTargetId = null;
 
   function setCpFields(o) {
     for (const [k, el] of [['xFrom', '#cpXFrom'], ['xTo', '#cpXTo'], ['yFrom', '#cpYFrom'], ['yTo', '#cpYTo'], ['step', '#cpStep']])
       if (o[k] != null) $(el).value = o[k];
+    $('#cpYStep').value = o.yStep || '';
+    $('#cpPtLabel').value = o.ptLabel === 'coord' ? 'coord' : 'name';
+    $('#cpVertex').checked = !!o.vertex;
     if (o.every != null) $('#cpEvery').value = String(o.every);
     for (const [k, el] of [['grid', '#cpGrid'], ['sign', '#cpSign'], ['ans', '#cpAns']])
       if (typeof o[k] === 'boolean') $(el).checked = o[k];
@@ -3755,7 +3766,8 @@
     const ev = $('#cpEvery').value;
     return {
       xFrom: $('#cpXFrom').value.trim(), xTo: $('#cpXTo').value.trim(), yFrom: $('#cpYFrom').value.trim(), yTo: $('#cpYTo').value.trim(),
-      step: $('#cpStep').value.trim(), every: /^\d+$/.test(ev) ? +ev : ev,
+      step: $('#cpStep').value.trim(), yStep: $('#cpYStep').value.trim(), every: /^\d+$/.test(ev) ? +ev : ev,
+      ptLabel: $('#cpPtLabel').value, vertex: $('#cpVertex').checked,
       grid: $('#cpGrid').checked, sign: $('#cpSign').checked, ans: $('#cpAns').checked,
     };
   }
@@ -3766,11 +3778,11 @@
   }
   function saveCpOpts(o) { try { localStorage.setItem(CP_KEY, JSON.stringify(o)); } catch (e) {} }
 
-  const cpShapes = (c, cfg, items, d = {}) => CoordGen.build({ id: c.id, area: AREA, cfg, items, every: c.every, grid: c.grid, sign: c.sign, dx: d.dx, dy: d.dy }, clockBrl);
+  const cpShapes = (c, cfg, items, d = {}) => CoordGen.build({ id: c.id, area: AREA, cfg, items, every: c.every, ptLabel: c.ptLabel, vertex: c.vertex, grid: c.grid, sign: c.sign, dx: d.dx, dy: d.dy }, clockBrl);
   // 一題的文字 → { items } 或 { error }
   function cpParse(line, cfg) {
     const { items, bad } = CoordGen.parseMarks(line);
-    if (bad.length) return { error: `看不懂這些標記：${bad.join('、')}（寫法例：A(2,3)、○(1,-2)、A-B-C-A、y=2x+1、x=-2）` };
+    if (bad.length) return { error: `看不懂這些標記：${bad.join('、')}（寫法例：A(2,3)、○(1,-2)、A-B-C-A、射線 A-B-、直線 -A-B-、y=2x+1、x=-2、y=x²-2x-3；式子最多到二次）` };
     const und = CoordGen.undefinedNames(items);
     if (und.length) return { error: `連線用到的點沒有寫坐標：${und.join('、')}（例：A(0,0) B(3,4) A-B）` };
     const out = CoordGen.outside(items, cfg);
@@ -3813,9 +3825,9 @@
 
   function generateCoords() {
     const msg = $('#cpMsg'), f = cpFields();
-    const cfg = CoordGen.setup(f.xFrom, f.xTo, f.yFrom, f.yTo, f.step);
+    const cfg = CoordGen.setup(f.xFrom, f.xTo, f.yFrom, f.yTo, f.step, f.yStep);
     if (cfg.error) { msg.textContent = cfg.error; return false; }
-    const meta = { xFrom: f.xFrom, xTo: f.xTo, yFrom: f.yFrom, yTo: f.yTo, step: f.step, every: f.every, grid: f.grid, sign: f.sign };
+    const meta = { xFrom: f.xFrom, xTo: f.xTo, yFrom: f.yFrom, yTo: f.yTo, step: f.step, yStep: f.yStep, every: f.every, ptLabel: f.ptLabel, vertex: f.vertex, grid: f.grid, sign: f.sign };
 
     if (cpMode === 'edit') {
       const pg = pages[cur], c = liveCps(pg).find(x => x.id === cpTargetId);
@@ -3841,7 +3853,7 @@
       if (c.ans && oldAns && newAns && pg.title.includes(oldAns)) setPageTitle(pg, pg.title.replace(oldAns, newAns));
       selItems = []; float = null; selBox = null; selLabel = null;
       refreshAll();
-      $('#edStatus').textContent = `坐標平面已重畫${newAns ? '：' + newAns : ''}（Ctrl+Z 復原）`;
+      $('#edStatus').textContent = `坐標平面已重畫${newAns ? '：' + newAns : ''}（Ctrl+Z 復原）` + cpNotes([r]);
       return true;
     }
 
@@ -3869,7 +3881,7 @@
       cpsOf(pg).push(c);
       if (!pg.title) setPageTitle(pg, cpTitle(pr.marks ? no : null, cpAnswer(c), f.ans));
       refreshAll();
-      $('#edStatus').textContent = '已放上坐標平面（Ctrl+Z 復原）；要搬動請用「選取」工具拉框';
+      $('#edStatus').textContent = '已放上坐標平面（Ctrl+Z 復原）；要搬動請用「選取」工具拉框' + cpNotes([r]);
       return true;
     }
 
@@ -3893,7 +3905,7 @@
     }
     markDirty();
     selectPage(first);
-    $('#edStatus').textContent = `已產生 ${built.length} 頁坐標平面（第 ${first + 1}～${at} 頁）`;
+    $('#edStatus').textContent = `已產生 ${built.length} 頁坐標平面（第 ${first + 1}～${at} 頁）` + cpNotes(built.map(b => b.r));
     return true;
   }
 

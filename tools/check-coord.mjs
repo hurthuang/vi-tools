@@ -87,5 +87,75 @@ ok('太密', C.build({ id: 'd', area, cfg: C.setup('0', '30', '0', '30', '1'), i
 eq('剝掉', C.strip(r.objs.concat([{ tag: 'cp:z:grid' }, {}]), 'a').length, 2);
 eq('屬於哪個平面', C.planeOf({ tag: 'cp:a:tick' }), 'a');
 
+// ── 拋物線、射線、直線、虛線、y 每格、點旁邊標坐標（2026-12-25） ──
+const f = q => q.n + (q.d === 1 ? '' : '/' + q.d);
+const quad = s => pm(s).items.map(i => i.type === 'quad' ? [f(i.a), f(i.b), f(i.c)].join(' ') : i.type);
+eq('一般式', quad('y=x²-2x-3'), ['1 -2 -3']);
+eq('^2、全形', quad('ｙ＝－ｘ^2＋4 y=2x^{2}'), ['-1 0 4', '2 0 0']);
+eq('頂點式', quad('y=-1/2(x-1)²+4'), ['-1/2 1 7/2']);
+eq('交點式', quad('y=(x+1)(x-3)'), ['1 -2 -3']);
+eq('除以數字、小數', quad('y=x²/4 y=0.5x²'), ['1/4 0 0', '1/2 0 0']);
+eq('式子裡有空格', quad('y = x² - 2x - 3 V(1,-4) y=x² -2x'), ['1 -2 -3', 'point', '1 -2 0']);
+eq('消掉變直線', quad('y=(x+1)²-x²'), ['line']);
+eq('三次、除以 x、括號不對', pm('y=x²x y=1/x y=(x+1 y=2+').bad, ['y=x²x', 'y=1/x', 'y=(x+1 y=2+']);
+eq('LaTeX 式子', quad(String.raw`y=\frac{1}{2}x^{2}-2x \(y = -\dfrac{1}{2} \left( x - 1 \right)^2 + 4\) $y=\frac{x^2}{4}$ y=\frac{-1}{2} (x-1)^{2}+\frac{-1}{2} y=\frac12x^2 y=1\frac{1}{2}x^2 y=2\cdot x^2`),
+  ['1/2 -2 0', '-1/2 1 7/2', '1/4 0 0', '-1/2 1 -1', '1/2 0 0', '3/2 0 0', '2 0 0']);
+{ const it = pm(String.raw`$A\left(\frac{1}{2},-\frac{3}{2}\right)$ B(1\frac{1}{4},\frac{-1}{2}) A'(1,2) \overline{AB} \overrightarrow{AB} 虛線 \(\overleftrightarrow{AB}\) A^{\prime}(0,1)`);
+  eq('LaTeX 點、線', [it.bad, it.items.map(i => i.type === 'point' ? i.name + f(i.x) + ',' + f(i.y) : [i.pts.map(p => p.ref).join(''), !!i.from, !!i.to, !!i.dash])],
+    [[], ['A1/2,-3/2', 'B5/4,-1/2', "A'1,2", ['AB', false, false, false], ['AB', false, true, false], ['AB', true, true, true], "A'0,1"]]); }
+eq('分數後面的點不會併進式子', pm(String.raw`y=\frac{1}{2} (1,2)`).items.map(i => i.type), ['line', 'point']);
+eq('不支援的 LaTeX', pm(String.raw`y=\sqrt{x}`).bad.length, 1);
+eq('一次式照舊', pm('y=1又1/2x+1 y=(1/2)x').items.map(i => f(i.a)), ['3/2', '1/2']);
+
+const lines = (m, o = {}) => {
+  const c = o.cfg || cfg, res = C.build({ id: 'l', area, cfg: c, items: pm(m).items, every: 'one', grid: true, sign: true, ...o }, brl);
+  const ax = res.objs.find(q => q.tag === 'cp:l:axis:y').pts[0][0], ay = res.objs.find(q => q.tag === 'cp:l:axis:x').pts[0][1], u = res.unit;
+  return { res, u, ax, ay, val: ([x, y]) => [Math.round((x - ax) / u * 10) / 10, Math.round((ay - y) / u * 10) / 10], marks: res.objs.filter(q => q.tag === 'cp:l:mark') };
+};
+const seg = m => { const L = lines('A(1,2) B(-3,4) ' + m), l = L.marks.find(q => q.type === 'line'); return l.pts.map(L.val); };
+eq('線段 A-B', seg('A-B'), [[1, 2], [-3, 4]]);
+eq('射線 A-B-', seg('A-B-'), [[1, 2], [-5, 5]]);
+eq('射線 -A-B', seg('-A-B'), [[5, 0], [-3, 4]]);
+eq('直線 -A-B-', seg('-A-B-'), [[5, 0], [-5, 5]]);
+eq('坐標寫的直線', seg('-(0,0)-(1,1)-'), [[-5, -5], [5, 5]]);
+eq('虛線', lines('虛線 x=1 A(0,0) B(2,2) 虛線 A-B A..B y=x').marks.filter(q => q.type === 'line').map(q => q.dash), [true, true, true, false]);
+eq('只有名字加減號不算', pm('A(0,0) -A- 虛線 A(1,1)').bad.length, 2);
+
+{ const L = lines('y=x²-2x-3 V(1,-4)'), pens = L.marks.filter(q => q.type === 'pen');
+  eq('拋物線一段', pens.length, 1);
+  ok('拋物線頭尾在上緣', [pens[0].pts[0], pens[0].pts.at(-1)].every(p => L.val(p)[1] === 5));
+  ok('拋物線照式子（誤差一點以內）', pens[0].pts.every(p => { const x = (p[0] - L.ax) / L.u, y = (L.ay - p[1]) / L.u; return Math.abs(y - (x * x - 2 * x - 3)) * L.u <= 1 + Math.abs(2 * x - 2) * 0.6; }));
+  ok('拋物線連續', pens[0].pts.every((p, i, a) => !i || Math.max(Math.abs(p[0] - a[i - 1][0]), Math.abs(p[1] - a[i - 1][1])) <= 2)); }
+eq('頂點在格子外分成兩段', lines('y=x²-8').marks.filter(q => q.type === 'pen').length, 2);
+eq('整條在範圍外', C.outside(pm('y=x²+9 y=x²').items, cfg), ['y=x²+9']);
+ok('空心圈裡斷開', lines('y=x² ○(0,0)').marks.filter(q => q.type === 'pen').length === 2);
+
+const dots = (m, o) => lines(m, o).marks.filter(q => q.type === 'ellipse').length;
+eq('自動標頂點：關、開、已經有', [dots('y=x²-1'), dots('y=x²-1', { vertex: true }), dots('y=x²-1 V(0,-1)', { vertex: true })], [0, 1, 1]);
+eq('頂點的答案', C.answerText(C.withVertices(pm('y=x²-x').items, cfg)), '（2分之1，負4分之1）');
+eq('頂點在外提醒', lines('y=x²-8', { vertex: true }).res.notes.length, 1);
+
+const lab = (m, o) => lines(m, o).res.labels.filter(l => l.tag === 'cp:l:mark');
+eq('只標名字', lab('A(-3,4)').map(l => l.text), ['A']);
+eq('標坐標', lab('A(-3,4) 標座標 B(1,2)').map(l => l.text), ['A(-3,4)', 'B']);
+eq('坐標點字', lab('A(-3,4) (1/2,0)', { ptLabel: 'coord' }).map(l => l.brl), ['⠠⠁⠷⠤⠒⠠⠀⠲⠾', '⠷⠹⠂⠌⠆⠼⠠⠀⠴⠾']);
+{ const L = lines('A(0,0) A(0,1) B(1,0) C(1,1) D(0,-1) E(-1,0) F(-1,-1) G(-1,1) H(1,-1)', { ptLabel: 'coord' });
+  ok('放不下時只標名字並提醒', L.res.notes.some(n => /放不下/.test(n)) && 'BCDEFGH'.split('').every(n => L.res.labels.some(l => l.text.startsWith(n)))); }
+// 線往右上走時，名字換到別的角
+{ const L = lines('A(1,1) y=x'), b = lab('A(1,1) y=x')[0], at = L.marks.find(q => q.type === 'ellipse').pts; ok('名字避開直線', b.x + 7 < at[0][0] || b.y > at[1][1]); }
+
+eq('只標 1 放不下時標旁邊', lines('y=x²-2x-3 虛線 x=1').res.labels.filter(l => l.tag === 'cp:l:num').map(l => l.text), ['2', '1']);
+
+const c2 = C.setup('-4', '4', '0', '16', '1', '2');
+eq('y 每格', [c2.x.n, c2.y.n], [8, 8]);
+{ const L = lines('y=x² A(2,4)', { cfg: c2, every: 'auto' });
+  const e = L.marks.find(q => q.type === 'ellipse').pts, mid = [(e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2];
+  eq('y 每格 2 時 (2,4) 在第 2 格', L.val(mid), [2, 2]);
+  ok('曲線通過 (2,4)', L.marks.find(q => q.type === 'pen').pts.some(p => Math.hypot(p[0] - mid[0], p[1] - mid[1]) <= 1.5));
+  ok('y 數字 16', L.res.labels.some(l => l.text === '16')); }
+eq('y 每格空白跟 x 一樣', C.setup('-5', '5', '-5', '5', '1', ''), cfg);
+ok('y 每格除不盡', C.setup('0', '4', '0', '5', '1', '2').error);
+ok('座標都是整數（新標記）', lines('y=1/3x²-2 A(1,2) B(-2,1) -A-B- 虛線 y=-x²+4', { vertex: true }).res.objs.every(q => q.pts.every(p => p.every(Number.isInteger))));
+
 console.log(fail ? `${fail} 項不通過` : '全部通過');
 process.exit(fail ? 1 : 0);
