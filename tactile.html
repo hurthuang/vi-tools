@@ -116,8 +116,15 @@
   #clockDlg textarea, #nlDlg textarea, #cpDlg textarea, #bcDlg textarea, #pcDlg textarea, #gdDlg textarea { width: 100%; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--input); color: var(--text); }
   #clockDlg fieldset, #nlDlg fieldset, #cpDlg fieldset, #bcDlg fieldset, #pcDlg fieldset, #gdDlg fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; padding: 4px 10px 6px; }
   #clockDlg fieldset label, #clockDlg .chk, #nlDlg fieldset label, #nlDlg .chk, #cpDlg fieldset label, #cpDlg .chk, #bcDlg fieldset label, #bcDlg .chk, #pcDlg fieldset label, #pcDlg .chk, #gdDlg fieldset label, #gdDlg .chk { display: block; margin: 3px 0; }
-  #gdDlg { width: min(580px, 94vw); }
-  #gdDlg textarea { font-family: Consolas, "Courier New", monospace; }
+  #gdDlg, #cpDlg { width: min(580px, 94vw); }
+  #cpHelp ul { margin: 4px 0 8px; padding-left: 20px; }
+  #cpHelp li { margin: 2px 0; }
+  #cpDlg details { margin: 8px 0; }
+  #cpDlg .nl-range { margin: 4px 0; }
+  #cpDlg .nl-range label { display: inline-block; margin: 0; }
+  #cpDlg fieldset.row label { display: inline-block; margin: 3px 14px 3px 0; }
+  #cpStyle > div, #cpRange > div, #cpAuto > div { padding: 4px 0 0 14px; }
+  #gdDlg textarea, #cpDlg textarea { font-family: Consolas, "Courier New", monospace; }
   #gdHelp ul { margin: 4px 0 8px; padding-left: 20px; }
   #gdHelp li { margin: 2px 0; }
   #clockBox, #nlBox, #cpBox, #gdBox, #bcBox, #pcBox { margin-top: 4px; }
@@ -246,8 +253,9 @@
       <label class="muted" title="在編輯區底下半透明顯示原圖，照著描（原圖不會匯出）"><input type="checkbox" id="trace"> 描圖</label>
       <select id="zoom"><option value="2">200%</option><option value="3" selected>300%</option><option value="4">400%</option></select>
     </div>
-    <div id="edWrap"><canvas id="ed"></canvas></div>
+    <div id="edWrap"><canvas id="ed" tabindex="0" role="application" aria-label="編輯區：選取的圖形用方向鍵搬移，Shift 加方向鍵一次 5 點，Delete 刪除，Esc 取消選取"></canvas></div>
     <div class="muted" id="edStatus" style="margin-top:6px">&nbsp;</div>
+    <div id="edSay" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
   </section>
 
   <!-- 右：頁面與設定 -->
@@ -269,32 +277,32 @@
       <div id="clockBox" hidden>
         <h3>時鐘</h3>
         <div id="clockInfo"></div>
-        <div class="bar"><button id="btnRetime" title="重畫這個時鐘的指針（可以復原）">改時間</button><button id="btnClockAns" title="所有頁面的時鐘、數線、坐標平面答案存成文字檔">匯出答案清單</button></div>
+        <div class="bar"><button data-pick="clk" title="把整個圖選起來：方向鍵搬 1 點、Shift＋方向鍵搬 5 點，Delete 刪除；同一種有好幾個時，再按一次選下一個">選取整個圖</button><button id="btnRetime" title="重畫這個時鐘的指針（可以復原）">改時間</button><button id="btnClockAns" title="所有頁面的時鐘、數線、坐標平面答案存成文字檔">匯出答案清單</button></div>
       </div>
       <div id="nlBox" hidden>
         <h3>數線</h3>
         <div id="nlInfo"></div>
-        <div class="bar"><button id="btnNlEdit" title="改這條數線的範圍與標記，照原來的位置重畫（可以復原）">改內容</button><button id="btnNlAns" title="所有頁面的時鐘、數線、坐標平面答案存成文字檔">匯出答案清單</button></div>
+        <div class="bar"><button data-pick="nl" title="把整個圖選起來：方向鍵搬 1 點、Shift＋方向鍵搬 5 點，Delete 刪除；同一種有好幾個時，再按一次選下一個">選取整個圖</button><button id="btnNlEdit" title="改這條數線的範圍與標記，照原來的位置重畫（可以復原）">改內容</button><button id="btnNlAns" title="所有頁面的時鐘、數線、坐標平面答案存成文字檔">匯出答案清單</button></div>
       </div>
       <div id="pcBox" hidden>
         <h3>圓餅圖</h3>
         <div id="pcInfo"></div>
-        <div class="bar"><button id="btnPcEdit" title="改這個圓餅圖的資料與選項，照原來的位置重畫（可以復原）">改內容</button></div>
+        <div class="bar"><button data-pick="pc" title="把整個圖選起來：方向鍵搬 1 點、Shift＋方向鍵搬 5 點，Delete 刪除；同一種有好幾個時，再按一次選下一個">選取整個圖</button><button id="btnPcEdit" title="改這個圓餅圖的資料與選項，照原來的位置重畫（可以復原）">改內容</button></div>
       </div>
       <div id="bcBox" hidden>
         <h3>統計圖</h3>
         <div id="bcInfo"></div>
-        <div class="bar"><button id="btnBcEdit" title="改這個統計圖的資料與選項，照原來的位置重畫（可以復原）">改內容</button></div>
+        <div class="bar"><button data-pick="bc" title="把整個圖選起來：方向鍵搬 1 點、Shift＋方向鍵搬 5 點，Delete 刪除；同一種有好幾個時，再按一次選下一個">選取整個圖</button><button id="btnBcEdit" title="改這個統計圖的資料與選項，照原來的位置重畫（可以復原）">改內容</button></div>
       </div>
       <div id="gdBox" hidden>
         <h3>幾何圖形</h3>
         <div id="gdInfo"></div>
-        <div class="bar"><button id="btnGdEdit" title="改這個幾何圖形的內容，照原來的位置重畫（可以復原）">改內容</button></div>
+        <div class="bar"><button data-pick="gd" title="把整個圖選起來：方向鍵搬 1 點、Shift＋方向鍵搬 5 點，Delete 刪除；同一種有好幾個時，再按一次選下一個">選取整個圖</button><button id="btnGdEdit" title="改這個幾何圖形的內容，照原來的位置重畫（可以復原）">改內容</button></div>
       </div>
       <div id="cpBox" hidden>
         <h3>坐標平面</h3>
         <div id="cpInfo"></div>
-        <div class="bar"><button id="btnCpEdit" title="改這個坐標平面的範圍與標記，照原來的位置重畫（可以復原）">改內容</button><button id="btnCpAns" title="所有頁面的時鐘、數線、坐標平面答案存成文字檔">匯出答案清單</button></div>
+        <div class="bar"><button data-pick="cp" title="把整個圖選起來：方向鍵搬 1 點、Shift＋方向鍵搬 5 點，Delete 刪除；同一種有好幾個時，再按一次選下一個">選取整個圖</button><button id="btnCpEdit" title="改這個坐標平面的範圍與標記，照原來的位置重畫（可以復原）">改內容</button><button id="btnCpAns" title="所有頁面的時鐘、數線、坐標平面答案存成文字檔">匯出答案清單</button></div>
       </div>
 
       <h3>標籤</h3>
@@ -466,6 +474,27 @@
 <dialog id="cpDlg" aria-labelledby="cpTitle">
   <form id="cpForm" method="dialog">
     <h3 id="cpTitle">📐 坐標平面</h3>
+    <label for="cpMarks" id="cpMarksLabel">標記（一行一項；好幾題時空一行隔開，一題一頁）</label>
+    <textarea id="cpMarks" rows="6" spellcheck="false" aria-describedby="cpMarksHint"></textarea>
+    <p id="cpCount" class="muted" role="status" style="margin:2px 0 0"></p>
+    <p id="cpMarksHint" class="muted" style="margin:2px 0 4px">例：第一行 y=x²-2x-3，第二行 V(1,-4)，第三行 虛線 x=1。不填就是只有格子的坐標平面。Ctrl+Enter 送出。</p>
+    <details id="cpHelp"><summary>所有寫法</summary>
+      <ul>
+        <li>點：A(2,3)、(2,3)；空心：○A(2,3)；坐標可以有負數、小數、分數、根號（F(√5,0)，√ 也可以打「根號」）</li>
+        <li>連坐標一起標：A(1,2) 標坐標</li>
+        <li>線段、連線：A-B、A-B-C-A（用寫過坐標的點）、(0,0)-(2,3)</li>
+        <li>射線：A-B-（從 A 經過 B）；直線：-A-B-、y=2x+1、y=3、x=-2、2x+3y=6</li>
+        <li>拋物線：y=x²-2x-3、y=-1/2(x-1)²+4、y=(x+1)(x-3)、y²=4x（² 也可以打 ^2）</li>
+        <li>圓：x²+y²=9、(x-1)²+(y-2)²=9、x²+y²-2x-4y-4=0</li>
+        <li>橢圓：x²/9+y²/4=1；雙曲線：x²/9-y²/4=1、y²/4-x²/9=1</li>
+        <li>虛線：前面加「虛線」，例如 虛線 x=1、虛線 A-B</li>
+        <li>LaTeX 也可以：y=\frac{1}{2}x^{2}、\overline{AB}（線段）、\overrightarrow{AB}（射線）、\overleftrightarrow{AB}（直線）</li>
+        <li>只要格子：空白</li>
+      </ul>
+    </details>
+    <details id="cpRange"><summary id="cpRangeSum">範圍：自動</summary>
+    <div>
+    <label class="chk"><input type="checkbox" id="cpAutoRange" checked> 自動（照標記決定，每題各自算；改下面的數字就變成手動）</label>
     <div class="nl-range">
       <label for="cpXFrom">x 從</label> <input id="cpXFrom" type="text" value="-5">
       <label for="cpXTo">到</label> <input id="cpXTo" type="text" value="5">
@@ -476,23 +505,36 @@
       <label for="cpYTo">到</label> <input id="cpYTo" type="text" value="5">
       <label for="cpYStep">y 每格</label> <input id="cpYStep" type="text" value="" aria-describedby="cpRangeHint">
     </div>
-    <p id="cpRangeHint" class="muted" style="margin:2px 0 8px">例：x、y 都從 -5 到 5 每格 1（四個象限）；都從 0 到 10（只有第一象限）。y 每格空白就跟 x 一樣；y 的數值很大時（例：y=x²）可以把 y 每格改大。</p>
-    <label for="cpMarks" id="cpMarksLabel">標記（一行一題，一題一頁）</label>
-    <textarea id="cpMarks" rows="3" aria-describedby="cpMarksHint"></textarea>
-    <p id="cpMarksHint" class="muted" style="margin:2px 0 8px">點：A(2,3)、(2,3)、○A(2,3)（空心）。線段、連線：A-B、A-B-C-A（用前面的點）、(0,0)-(2,3)。射線：A-B-（從 A 經過 B）。直線：-A-B-、y=2x+1、y=3、x=-2。拋物線：y=x²-2x-3、y=-1/2(x-1)^2+4、y=(x+1)(x-3)。式子也可以用 LaTeX：y=\frac{1}{2}x^{2}。前面加「虛線」畫虛線：虛線 x=1。點的後面加「標坐標」連坐標一起標：A(1,2) 標坐標。同一題的標記用空格或頓號隔開；打「空白」產生只有格子的坐標平面。</p>
+    <p id="cpRangeHint" class="muted" style="margin:2px 0 4px">y 每格空白就跟 x 一樣；y 的數值很大時可以把 y 每格改大（圓要一樣才不會變形）。</p>
+    </div>
+    </details>
+    <details id="cpStyle"><summary id="cpStyleSum">標示方式</summary>
+      <div>
+        <div class="field"><label for="cpPtLabel">點旁邊標</label><select id="cpPtLabel"><option value="name">名字</option><option value="coord">名字和坐標</option></select></div>
+        <div class="field"><label for="cpEvery">標數字</label><select id="cpEvery"><option value="one">只標 1（x、y 軸各標一格）</option><option value="points">只標點的坐標</option><option value="auto">每格都標（放不下就跳著標）</option><option value="1">每一格</option><option value="2">每 2 格</option><option value="5">每 5 格</option><option value="none">不標</option></select></div>
+        <label class="chk"><input type="checkbox" id="cpSign" checked> 數字前面加數字記號 ⠼</label>
+        <label class="chk"><input type="checkbox" id="cpGrid" checked> 畫格線（灰色、比軸低）</label>
+        <label class="chk"><input type="checkbox" id="cpAns"> 標題寫上答案（練習用，例：第1題 A（2，3））</label>
+      </div>
+    </details>
+    <details id="cpAuto"><summary id="cpAutoSum">自動標出：沒有</summary>
+    <div>
+    <fieldset class="row"><legend>自動標出</legend>
+      <label><input type="checkbox" id="cpVertex"> 頂點</label>
+      <label><input type="checkbox" id="cpCenter"> 中心、圓心</label>
+      <label><input type="checkbox" id="cpFocus"> 焦點</label>
+      <label><input type="checkbox" id="cpDirectrix"> 準線（拋物線）</label>
+      <label><input type="checkbox" id="cpAsym"> 漸近線（雙曲線）</label>
+    </fieldset>
+    </div>
+    </details>
     <div id="cpNewOpts">
       <fieldset><legend>放在</legend>
         <label><input type="radio" name="cpWhere" value="new" checked> 新的頁面（一題一頁，插在目前這頁後面）</label>
         <label><input type="radio" name="cpWhere" value="here"> 目前這一頁（只能一題）</label>
       </fieldset>
       <div class="field"><label for="cpStart">題號從</label><input id="cpStart" type="number" min="1" step="1" value="1" style="width:80px"></div>
-      <label class="chk"><input type="checkbox" id="cpAns"> 標題寫上答案（練習用，例：第1題 A（2，3））</label>
     </div>
-    <div class="field"><label for="cpPtLabel">點旁邊標</label><select id="cpPtLabel"><option value="name">名字</option><option value="coord">名字和坐標</option></select></div>
-    <label class="chk"><input type="checkbox" id="cpVertex"> 自動標出拋物線的頂點</label>
-    <label class="chk"><input type="checkbox" id="cpGrid" checked> 畫格線（灰色、比軸低）</label>
-    <div class="field"><label for="cpEvery">標數字</label><select id="cpEvery"><option value="one">只標 1（x、y 軸各標一格）</option><option value="points">只標點的坐標</option><option value="auto">每格都標（放不下就跳著標）</option><option value="1">每一格</option><option value="2">每 2 格</option><option value="5">每 5 格</option><option value="none">不標</option></select></div>
-    <label class="chk"><input type="checkbox" id="cpSign" checked> 數字前面加數字記號 ⠼</label>
     <p id="cpMsg" class="warn" role="alert" style="min-height:1.2em;margin:6px 0"></p>
     <div class="bar">
       <button type="button" id="cpAnsBtn" title="所有頁面的時鐘、數線、坐標平面答案存成文字檔">匯出答案清單</button>
@@ -2524,8 +2566,9 @@
     }
     if (selItems.length && tool === 'select') {
       ctx.strokeStyle = '#e8590c'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
-      for (const it of selItems) { const b = itemBox(it); ctx.strokeRect((b.x - 1) * z, (b.y - 1) * z, (b.w + 2) * z, (b.h + 2) * z); }
-      if (selItems.length > 1) {
+      const units = unitsOf(pg, selItems);
+      for (const u of units) { const b = unionBox(u); ctx.strokeRect((b.x - 1) * z, (b.y - 1) * z, (b.w + 2) * z, (b.h + 2) * z); }
+      if (units.length > 1) {
         const u = unionBox(selItems);
         ctx.strokeStyle = '#1a5fd0'; ctx.strokeRect((u.x - 2) * z, (u.y - 2) * z, (u.w + 4) * z, (u.h + 4) * z);
       }
@@ -2549,7 +2592,8 @@
     }
     $('#selOps').hidden = tool !== 'select';
     // 只顯示目前工具用得到的設定
-    const selObjs = tool === 'select' ? selItems.filter(it => !isLabelItem(it)) : [];
+    if (!selItems.length) selInner = null;
+    const selObjs = tool === 'select' ? styleObjs(pg) : [], nUnits = unitsOf(pg, selItems).length;
     $('#optStroke').hidden = !['pen', 'line', 'arrow', 'rect', 'ellipse', 'eraser'].includes(tool) && !selObjs.length;
     $('#optDash').hidden = !['line', 'arrow', 'rect', 'ellipse'].includes(tool) && !selObjs.some(o => o.type !== 'pen');
     $('#fillLevel').hidden = tool !== 'fill' && !selObjs.some(o => FILLABLE.includes(o.type));
@@ -2557,7 +2601,7 @@
     for (const id of ['opFlipH', 'opFlipV', 'opRot', 'opCopy']) $('#' + id).disabled = !selBox && !selItems.length;
     $('#opPaste').disabled = !clip;
     for (const b of document.querySelectorAll('#alignOps [data-align]'))
-      b.disabled = /dist$/.test(b.dataset.align) ? selItems.length < 3 : !selItems.length;
+      b.disabled = /dist$/.test(b.dataset.align) ? nUnits < 3 : !nUnits;
     $('#alignOps').classList.toggle('off', !selItems.length);
     if (!selItems.length) $('#alignOps').open = false;
     $('#xformOps').classList.toggle('off', !selBox && !selItems.length);
@@ -2726,11 +2770,109 @@
     return null;
   }
 
-  // 對齊：選兩個以上對齊彼此的外框；只選一個時，左右上下對齊圖形範圍、置中放到頁面正中；等距要三個以上
-  function alignItems(items, how) {
+  // ── 模組產生的圖（時鐘、數線、坐標平面、統計圖、圓餅圖、幾何圖形）當成一個東西：點一下選整個，點兩下才選裡面的單一圖形 ──
+  //   同一個圖的物件、標籤 tag 開頭一樣（「cp:<id>:」），key ＝「cp:<id>」；selInner 是點兩下進去的那個圖
+  const MODS = {
+    clk: { name: '時鐘', list: pg => clocksOf(pg), live: pg => liveClocks(pg) }, nl: { name: '數線', list: pg => nlsOf(pg), live: pg => liveNls(pg) },
+    cp: { name: '坐標平面', list: pg => cpsOf(pg), live: pg => liveCps(pg) }, bc: { name: '統計圖', list: pg => bcsOf(pg), live: pg => liveBcs(pg) },
+    pc: { name: '圓餅圖', list: pg => pcsOf(pg), live: pg => livePcs(pg) }, gd: { name: '幾何圖形', list: pg => gdsOf(pg), live: pg => liveGds(pg) },
+  };
+  let selInner = null;
+  const modKey = it => { const m = /^(clk|nl|cp|bc|pc|gd):([^:]+):/.exec((it && it.tag) || ''); return m ? m[1] + ':' + m[2] : null; };
+  const modItems = (pg, key) => [...objsOf(pg), ...pg.labels].filter(it => modKey(it) === key);
+  const expandMod = (pg, it, inner = selInner) => { const k = modKey(it); return k && k !== inner ? modItems(pg, k) : [it]; };
+  // items 裡整個都選到的圖：Map key → 它的全部項目
+  function wholeMods(pg, items) {
+    const set = new Set(items), res = new Map();
+    for (const k of new Set(items.map(modKey))) {
+      if (!k || k === selInner) continue;
+      const all = modItems(pg, k);
+      if (all.every(it => set.has(it))) res.set(k, all);
+    }
+    return res;
+  }
+  // 選取的項目分成一個一個的單位：整個圖算一個，其他一個項目算一個
+  function unitsOf(pg, items) {
+    if (!pg || !items.length) return [];
+    const mods = wholeMods(pg, items);
+    return [...mods.values(), ...items.filter(it => !mods.has(modKey(it))).map(it => [it])];
+  }
+  // 粗細、虛線、填色只改單獨選的圖形；整個圖要先點兩下選裡面的
+  function styleObjs(pg) {
+    const mods = pg ? wholeMods(pg, selItems) : new Map();
+    return selItems.filter(it => !isLabelItem(it) && !mods.has(modKey(it)));
+  }
+  // 圓餅圖的花紋是點陣（填色），不是物件：整個圖搬動、複製、刪除時一起處理
+  const wholePies = (pg, items) => [...wholeMods(pg, items).keys()].filter(k => k.startsWith('pc:')).map(k => PieGen.locate(objsOf(pg), k.slice(3))).filter(Boolean);
+  function pieCells(pg, pies) {
+    const mask = pg.fillMask, seen = new Set(), res = [];
+    for (const { center: [cx, cy], r } of pies)
+      for (let y = Math.max(0, Math.floor(cy - r - 1)); y <= Math.min(H - 1, Math.ceil(cy + r + 1)); y++)
+        for (let x = Math.max(0, Math.floor(cx - r - 1)); x <= Math.min(W - 1, Math.ceil(cx + r + 1)); x++) {
+          const i = y * W + x, m = mask ? mask[i] : 0;
+          if (seen.has(i) || Math.hypot(x - cx, y - cy) > r + 1 || !(m || (pg.dots[i] > 0 && pg.dots[i] < LINE))) continue;
+          seen.add(i); res.push([x, y, pg.dots[i], m]);
+        }
+    return res;
+  }
+  // 花紋拿起來搬：記住拿起後的底圖，連續搬的時候底下原有的線不受影響；底圖被別的動作改過就重新拿
+  let pieLift = null;
+  const sameDots = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  function liftPies(pg, pies, key) {
+    const mask = pg.fillMask || (pg.fillMask = new Uint8Array(W * H));
+    if (pieLift && pieLift.pg === pg && pieLift.key === key && sameDots(pieLift.dots, pg.dots) && sameDots(pieLift.mask, mask)) return pieLift;
+    const cells = pieCells(pg, pies), base = pg.dots.slice(), mbase = mask.slice();
+    for (const [x, y] of cells) { base[y * W + x] = 0; mbase[y * W + x] = 0; }
+    return pieLift = { pg, key, base, mbase, cells, dx: 0, dy: 0 };
+  }
+  // 搬移選取的項目（整個圓餅圖連花紋一起）
+  function moveItems(pg, items, dx, dy) {
+    if (!dx && !dy) return;
+    const pies = wholePies(pg, items);
+    if (pies.length) {
+      const f = liftPies(pg, pies, [...wholeMods(pg, items).keys()].filter(k => k.startsWith('pc:')).join());
+      f.dx += dx; f.dy += dy;
+      const dots = f.base.slice(), mask = f.mbase.slice();
+      for (const [x0, y0, v, m] of f.cells) {
+        const x = x0 + f.dx, y = y0 + f.dy, i = y * W + x;
+        if (x < 0 || y < 0 || x >= W || y >= H || dots[i] || mask[i]) continue;
+        dots[i] = v; mask[i] = m;
+      }
+      pg.dots = dots; pg.fillMask = mask;
+      f.dots = dots.slice(); f.mask = mask.slice();
+    }
+    for (const it of items) moveItem(it, dx, dy);
+  }
+  // 複製時記下整個選到的圖的設定（貼上後是新的圖，一樣可以「改內容」）；只複製一部分的，貼上後是一般圖形
+  function modMetas(pg, items) {
+    const res = {};
+    for (const k of wholeMods(pg, items).keys()) {
+      const [kind, id] = k.split(':'), meta = MODS[kind].list(pg).find(c => c.id === id);
+      if (meta) res[k] = { ...meta };
+    }
+    return res;
+  }
+  // 選取整個圖（右邊的按鈕、插入目前這頁之後）；焦點移到編輯區，方向鍵就能搬
+  function pickMod(pg, kind, id) {
+    const rb = document.querySelector('input[name=tool][value=select]');
+    if (tool !== 'select') { rb.checked = true; rb.dispatchEvent(new Event('change', { bubbles: true })); }
+    dropFloat(); selBox = null; selLabel = null; selInner = null;
+    selItems = modItems(pg, kind + ':' + id);
+    drawEditor();
+    setTimeout(() => $('#ed').focus({ preventScroll: true }), 0);
+  }
+  // 選取範圍離紙邊多遠（報讀用）
+  function placeText(items) {
+    const u = unionBox(items), over = [u.x < 0 && '左邊', u.x + u.w > W && '右邊', u.y < 0 && '上面', u.y + u.h > H && '下面'].filter(Boolean);
+    return `離左邊 ${u.x} 點、上面 ${u.y} 點` + (over.length ? `，⚠ ${over.join('、')}超出紙張` : '');
+  }
+
+  // 對齊（整個圖算一個）：選兩個以上對齊彼此的外框；只選一個時，左右上下對齊圖形範圍、置中放到頁面正中；等距要三個以上
+  function alignItems(pg, sel, how) {
+    const items = unitsOf(pg, sel), itemBox = unionBox, moveItem = (u, dx, dy) => moveItems(pg, u, dx, dy);
     if (!items.length) return;
     const one = items.length === 1;
-    const ref = one ? (how === 'hcenter' || how === 'vcenter' ? { x: 0, y: 0, w: W, h: H } : AREA) : unionBox(items);
+    const ref = one ? (how === 'hcenter' || how === 'vcenter' ? { x: 0, y: 0, w: W, h: H } : AREA) : unionBox(items.flat());
     if (how === 'hdist' || how === 'vdist') {
       if (items.length < 3) return;
       const h = how === 'hdist', sorted = [...items].sort((a, b) => h ? itemBox(a).x - itemBox(b).x : itemBox(a).y - itemBox(b).y);
@@ -2750,6 +2892,17 @@
       const dy = how === 'top' ? ref.y - b.y : how === 'bottom' ? ref.y + ref.h - (b.y + b.h) : how === 'vcenter' ? Math.round(ref.y + ref.h / 2 - (b.y + b.h / 2)) : 0;
       moveItem(it, dx, dy);
     }
+  }
+  // 滑鼠點到的項目：線、標籤；圓餅圖的花紋算圓；已經整個選到的圖，點它的空白處也算（direct：不算）
+  function pickAt(pg, x, y, direct) {
+    const hit = hitItem(pg, x, y);
+    if (hit) return hit;
+    for (const c of livePcs(pg)) {
+      const p = PieGen.locate(objsOf(pg), c.id);
+      if (Math.hypot(x - p.center[0], y - p.center[1]) <= p.r) return objsOf(pg).find(o => o.tag === `pc:${c.id}:circle`);
+    }
+    if (!direct) for (const all of wholeMods(pg, selItems).values()) { const b = unionBox(all); if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return all[0]; }
+    return null;
   }
   // 選取的項目翻轉、旋轉 90°（以合起來的外框為準；點字標籤不翻轉，只搬位置）
   function transformItems(items, kind) {
@@ -2876,12 +3029,13 @@
     if (!src) { src = liftFloat(pg, selBox); float = null; }   // 只是讀出框內的內容，畫面不變
     clip = { page: pg, x: src.x, y: src.y, w: src.w, h: src.h, cells: src.cells.map(c => [...c]),
              labels: src.labels.map(([lb, cx, cy]) => [{ ...lb, _row: undefined }, cx, cy]),
-             objs: (src.objs || []).map(([o, rel]) => [cloneObj(o), rel.map(p => [...p])]) };
+             objs: (src.objs || []).map(([o, rel]) => [cloneObj(o), rel.map(p => [...p])]),
+             mods: modMetas(pg, [...src.labels, ...(src.objs || [])].map(a => a[0])) };
   }
   // 點選的項目複製到剪貼簿（和框選一樣的格式，只是沒有點陣）
   function copyItems(pg) {
     const u = unionBox(selItems);
-    clip = { page: pg, x: u.x, y: u.y, w: u.w, h: u.h, cells: [], items: true,
+    clip = { page: pg, x: u.x, y: u.y, w: u.w, h: u.h, cells: pieCells(pg, wholePies(pg, selItems)).map(([x, y, v, m]) => [x - u.x, y - u.y, v, m]), mods: modMetas(pg, selItems),
              labels: selItems.filter(isLabelItem).map(lb => [{ ...lb, _row: undefined }, lbCx(lb) - u.x, lbCy(lb) - u.y]),
              objs: relObjs(selItems.filter(it => !isLabelItem(it)), u.x, u.y).map(([o, rel]) => [cloneObj(o), rel]) };
   }
@@ -2892,16 +3046,22 @@
     let x = clip.x, y = clip.y;
     if (offset || clip.page === pg) { x += 6; y += 6; }
     x = Math.max(0, Math.min(W - clip.w, x)); y = Math.max(0, Math.min(H - clip.h, y));
-    const labels = clip.labels.map(([lb, cx, cy]) => { const n = { ...lb }; pg.labels.push(n); return [n, cx, cy]; });
-    const objs = (clip.objs || []).map(([o, rel]) => { const n = cloneObj(o); objsOf(pg).push(n); return [n, rel.map(p => [...p])]; });
+    // 貼上的圖換新的編號，設定也複製一份：跟原來的分開選、分開改
+    const ids = {};
+    for (const [k, meta] of Object.entries(clip.mods || {})) { ids[k] = newClockId(); MODS[k.split(':')[0]].list(pg).push({ ...meta, id: ids[k] }); }
+    const retag = n => { const k = modKey(n); if (k) { if (ids[k]) n.tag = k.split(':')[0] + ':' + ids[k] + n.tag.slice(k.length); else delete n.tag; } return n; };
+    selInner = null;
+    const labels = clip.labels.map(([lb, cx, cy]) => { const n = retag({ ...lb }); pg.labels.push(n); return [n, cx, cy]; });
+    const objs = (clip.objs || []).map(([o, rel]) => { const n = retag(cloneObj(o)); objsOf(pg).push(n); return [n, rel.map(p => [...p])]; });
     float = { pg, x, y, w: clip.w, h: clip.h, cells: clip.cells.map(c => [...c]), labels, objs,
               base: pg.dots.slice(), mbase: pg.fillMask ? pg.fillMask.slice() : null };
     applyFloat();
+    selItems = [];
     if (!clip.cells.length) {   // 只有點選的項目：貼上後一樣是點選狀態，可以再對齊
       selItems = [...labels.map(l => l[0]), ...objs.map(o => o[0])];
       float = null; selBox = null;
     }
-    renderLabelList();
+    if (Object.keys(ids).length) refreshAll(); else renderLabelList();
     return true;
   }
   function deleteFloat(pg) {   // 浮動中的內容整個拿掉（底圖留著）
@@ -2914,10 +3074,13 @@
     float = null;
   }
   function deleteItems(pg) {
+    const whole = wholeMods(pg, selItems).size;
+    for (const [x, y] of pieCells(pg, wholePies(pg, selItems))) { pg.dots[y * W + x] = 0; if (pg.fillMask) pg.fillMask[y * W + x] = 0; }
     pg.labels = pg.labels.filter(lb => !selItems.includes(lb));
     pg.objs = objsOf(pg).filter(o => !selItems.includes(o));
     if (selItems.includes(selLabel)) selLabel = null;
     selItems = [];
+    if (whole) refreshAll();
   }
   function clearRegion(pg, box) {
     for (let y = Math.max(0, box.y); y < Math.min(H, box.y + box.h); y++) for (let x = Math.max(0, box.x); x < Math.min(W, box.x + box.w); x++) {
@@ -2934,7 +3097,7 @@
     if (!selItems.length || selBox) return [];
     const o = selItems[0];
     if (selItems.length === 1 && (o.type === 'line' || o.type === 'arrow')) return o.pts.map(([x, y], k) => ({ x: x + 0.5, y: y + 0.5, end: k }));
-    if (selItems.every(isLabelItem)) return [];   // 只有標籤：點字大小不變，不能縮放
+    if (selItems.every(isLabelItem) || wholePies(pages[cur], selItems).length) return [];   // 只有標籤：點字大小不變，不能縮放；圓餅圖的花紋不能跟著縮放
     const u = unionBox(selItems);
     return [[u.x, u.y], [u.x + u.w, u.y], [u.x, u.y + u.h], [u.x + u.w, u.y + u.h]].map(([x, y], k) => ({ x, y, corner: k }));
   }
@@ -3063,16 +3226,18 @@
           }
         } else {
           dropFloat(); selBox = null;
-          const hit = hitItem(pg, x, y);
-          if (hit) {   // 點選：Shift 加選／取消；拖曳搬移選到的全部
-            if (e.shiftKey) selItems = selItems.includes(hit) ? selItems.filter(it => it !== hit) : [...selItems, hit];
-            else if (!selItems.includes(hit)) selItems = [hit];
+          const hit = pickAt(pg, x, y);
+          if (hit) {   // 點選（模組的圖選整個）：Shift 加選／取消；拖曳搬移選到的全部
+            if (modKey(hit) !== selInner && !e.shiftKey) selInner = null;
+            const grp = expandMod(pg, hit), has = grp.every(it => selItems.includes(it));
+            if (e.shiftKey) selItems = has ? selItems.filter(it => !grp.includes(it)) : [...new Set([...selItems, ...grp])];
+            else if (!has) selItems = grp;
             if (selItems.includes(hit)) { pushUndo(pg); drag = { items: true, lx: x, ly: y, moved: false }; }
             else drag = {};
             showItemStatus();
           } else {
+            drag = { sel: true, sx: x, sy: y, add: e.shiftKey, inner: selInner };
             if (!e.shiftKey) selItems = [];
-            drag = { sel: true, sx: x, sy: y, add: e.shiftKey };
           }
         }
       } else {
@@ -3131,7 +3296,7 @@
         $('#edStatus').textContent = `縮放 ${Math.round(sx * 100)}% × ${Math.round(sy * 100)}%`;
       }
       else if (drag.items) {
-        for (const it of selItems) moveItem(it, x - drag.lx, y - drag.ly);
+        moveItems(pg, selItems, x - drag.lx, y - drag.ly);
         drag.moved = drag.moved || x !== drag.lx || y !== drag.ly;
         drag.lx = x; drag.ly = y;
       }
@@ -3161,6 +3326,14 @@
       drawEditor();
     });
     cv.addEventListener('pointerleave', () => { hover = null; drawEditor(); });
+    // 點兩下：選模組的圖裡面的單一圖形、標籤；之後點同一個圖都是選單一的，點別的地方或按 Esc 回到選整個
+    cv.addEventListener('dblclick', e => {
+      const pg = pages[cur]; if (!pg || tool !== 'select' || selBox) return;
+      const hit = pickAt(pg, ...at(e), true), k = modKey(hit);
+      if (!k) return;
+      selInner = k; selItems = [hit];
+      showItemStatus(); drawEditor();
+    });
     // 換工具時把選取框收掉
     for (const r of document.querySelectorAll('input[name=tool]')) r.addEventListener('change', () => { if (tool !== 'select') { dropFloat(); selBox = null; selItems = []; } });
     cv.addEventListener('pointerup', () => {
@@ -3168,10 +3341,19 @@
       if (pg && preview) { objsOf(pg).push(shapeFrom(preview)); preview = null; }
       if (pg && drag && (drag.fmove || drag.resize || drag.items || drag.iresize || drag.endpt != null) && !drag.moved) pg.undo.pop();
       if (pg && drag && drag.sel && selBox) {   // 框選：框裡沒有點陣，只有畫的圖形、標籤 → 改成點選，可以對齊
-        const b = selBox, its = [...labelsIn(pg, b), ...objsIn(pg, b)];
+        const b = selBox, found = [...labelsIn(pg, b), ...objsIn(pg, b)], its = [...new Set(found.flatMap(it => expandMod(pg, it, drag.inner)))];
+        // 只框到圓餅圖的一部分：花紋不算點陣，改成選整個圓餅圖
+        const pies = new Set();
+        for (const c of livePcs(pg)) {
+          const circle = objsOf(pg).find(o => o.tag === `pc:${c.id}:circle`);
+          if (found.includes(circle)) continue;
+          const cells = pieCells(pg, [PieGen.locate(objsOf(pg), c.id)]);
+          for (const [x, y] of cells) pies.add(y * W + x);
+          if (drag.inner !== modKey(circle) && cells.some(([x, y]) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)) its.push(...modItems(pg, modKey(circle)).filter(it => !its.includes(it)));
+        }
         let raster = false;
-        for (let y = Math.max(0, b.y); y < Math.min(H, b.y + b.h) && !raster; y++) for (let x = Math.max(0, b.x); x < Math.min(W, b.x + b.w); x++) if (pg.dots[y * W + x]) { raster = true; break; }
-        if (!raster && its.length) { selItems = drag.add ? [...new Set([...selItems, ...its])] : its; selBox = null; showItemStatus(); }
+        for (let y = Math.max(0, b.y); y < Math.min(H, b.y + b.h) && !raster; y++) for (let x = Math.max(0, b.x); x < Math.min(W, b.x + b.w); x++) if (pg.dots[y * W + x] && !pies.has(y * W + x)) { raster = true; break; }
+        if (!raster && its.length) { selInner = drag.inner; selItems = drag.add ? [...new Set([...selItems, ...its])] : its; selBox = null; showItemStatus(); }
       }
       if (pg && drag && drag.erase && eraseBox) {   // 清掉框內有東西的點（線、填色、匯入 PRN 裡的點字），標籤不動
         const b = eraseBox, snap = snapshot(pg);
@@ -3196,6 +3378,7 @@
 
   const selOp = (fn, kind) => () => {
     const pg = pages[cur]; if (!pg) return;
+    if (selItems.length && !selBox && wholePies(pg, selItems).length) { $('#edStatus').textContent = $('#edSay').textContent = '圓餅圖要翻轉、旋轉請在空白處拉框，把整個圓餅圖框起來再做'; return; }
     if (selItems.length && !selBox) { pushUndo(pg); transformItems(selItems, kind); itemsChanged(); return; }
     if (!selBox) return;
     editStart(pg); fn(); applyFloat(); drawEditor(); updateThumb();
@@ -3216,13 +3399,13 @@
   }
   // 選到的圖形：工具列顯示第一個的粗細、虛線、填色
   function syncSelOpts() {
-    const objs = selItems.filter(it => !isLabelItem(it)); if (!objs.length) return;
+    const objs = styleObjs(pages[cur]); if (!objs.length) return;
     if ([...$('#brushSize').options].some(op => +op.value === objs[0].thick)) $('#brushSize').value = objs[0].thick;
     const shape = objs.find(o => o.type !== 'pen'); if (shape) $('#dashed').checked = !!shape.dash;
     const f = objs.find(o => FILLABLE.includes(o.type)); if (f) $('#fillLevel').value = f.fill ? String(f.fill) : 'none';
   }
   const editSelObjs = fn => {
-    const pg = pages[cur], objs = tool === 'select' ? selItems.filter(it => !isLabelItem(it)) : [];
+    const pg = pages[cur], objs = tool === 'select' ? styleObjs(pg) : [];
     if (!pg || !objs.length) return false;
     pushUndo(pg); objs.forEach(fn); drawEditor(); updateThumb();
     return true;
@@ -3235,12 +3418,18 @@
   });
   function showItemStatus() {
     syncSelOpts();
-    const nl = selItems.filter(isLabelItem).length, no = selItems.length - nl;
+    const pg = pages[cur], mods = pg ? [...wholeMods(pg, selItems).keys()] : [], rest = selItems.filter(it => !mods.includes(modKey(it)));
+    const nl = rest.filter(isLabelItem).length, no = rest.length - nl;
+    if (mods.length) {
+      $('#edStatus').textContent = $('#edSay').textContent = '選了' + [...mods.map(k => '整個' + MODS[k.split(':')[0]].name), no && no + ' 個圖形', nl && nl + ' 個標籤'].filter(Boolean).join('、')
+        + `，${placeText(selItems)}（拖曳或方向鍵搬移${mods.length + rest.length === 1 ? '；點兩下選裡面的單一圖形' : '，可以對齊'}）`;
+      return;
+    }
     $('#edStatus').textContent = selItems.length ? `選了 ${[no && no + ' 個圖形', nl && nl + ' 個標籤'].filter(Boolean).join('、')}` + (selItems.length > 1 ? '（可以對齊）' : '（Shift＋點一下加選）') : '';
   }
   for (const b of document.querySelectorAll('#alignOps [data-align]')) b.onclick = () => {
     const pg = pages[cur]; if (!pg || !selItems.length) return;
-    pushUndo(pg); alignItems(selItems, b.dataset.align);
+    pushUndo(pg); alignItems(pg, selItems, b.dataset.align);
     closeMenu('#alignOps');
     itemsChanged();
   };
@@ -3268,6 +3457,13 @@
     });
     dd.querySelector('.menu').addEventListener('click', e => { if (e.target.closest('button')) closeMenu('#modOps'); }, true);
   }
+  for (const b of document.querySelectorAll('[data-pick]')) b.onclick = () => {
+    const pg = pages[cur], kind = b.dataset.pick, list = pg ? MODS[kind].live(pg) : []; if (!list.length) return;
+    const now = list.findIndex(c => selItems.some(it => modKey(it) === kind + ':' + c.id));
+    pickMod(pg, kind, list[(now + 1) % list.length].id);
+    showItemStatus();
+    if (list.length > 1) $('#edStatus').textContent = $('#edSay').textContent = `第 ${(now + 1) % list.length + 1} 個（共 ${list.length} 個）：` + $('#edStatus').textContent;
+  };
   $('#opFlatten').onclick = () => {
     const pg = pages[cur]; if (!pg) return;
     const objs = selItems.filter(it => !isLabelItem(it)); if (!objs.length) return;
@@ -3316,11 +3512,13 @@
     }
     if (pg && selItems.length && !selBox && tool === 'select') {
       const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-      if (mv) { e.preventDefault(); pushUndo(pg); const k = e.shiftKey ? 5 : 1; for (const it of selItems) moveItem(it, mv[0] * k, mv[1] * k); }
+      if (mv) { e.preventDefault(); pushUndo(pg); const k = e.shiftKey ? 5 : 1; moveItems(pg, selItems, mv[0] * k, mv[1] * k); }
       else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); pushUndo(pg); deleteItems(pg); renderLabelList(); }
-      else if (e.key === 'Escape') selItems = [];
+      else if (e.key === 'Escape') { selItems = selInner ? modItems(pg, selInner) : []; selInner = null; }
       else return;
       itemsChanged(); showItemStatus();
+      if (mv) { $('#edSay').textContent = placeText(selItems); if (wholeMods(pg, selItems).size) $('#edStatus').textContent = placeText(selItems); }
+      else if (!selItems.length) $('#edSay').textContent = e.key === 'Escape' ? '取消選取' : '已刪除（Ctrl+Z 復原）';
       return;
     }
     if (pg && selBox && tool === 'select') {
@@ -3483,7 +3681,8 @@
       clocksOf(pg).push({ id, time: t, ticks: o.ticks, nums: o.nums, sign: o.sign, ans: o.ans });
       if (!pg.title) setPageTitle(pg, clockTitle(no, t, o.ans));
       refreshAll();
-      $('#edStatus').textContent = `已放上 ${ClockGen.timeText(t)} 的時鐘（Ctrl+Z 復原）；要搬動請用「選取」工具拉框`;
+      pickMod(pg, 'clk', id);
+      $('#edStatus').textContent = $('#edSay').textContent = `已放上 ${ClockGen.timeText(t)} 的時鐘（Ctrl+Z 復原），已經選起來，可以直接拖曳或用方向鍵搬`;
       return true;
     }
     const replaceFirst = onlyEmptyPage();
@@ -3680,7 +3879,8 @@
       nlsOf(pg).push(c);
       if (!pg.title) setPageTitle(pg, nlTitle(pr.marks ? [no] : [], pr.marks ? [nlAnswer(c)] : [], f.ans));
       refreshAll();
-      $('#edStatus').textContent = '已放上數線（Ctrl+Z 復原）；要搬動請用「選取」工具拉框';
+      pickMod(pg, 'nl', c.id);
+      $('#edStatus').textContent = $('#edSay').textContent = '已放上數線（Ctrl+Z 復原），已經選起來，可以直接拖曳或用方向鍵搬';
       return true;
     }
 
@@ -3737,17 +3937,18 @@
   nlDlg.addEventListener('cancel', e => { e.preventDefault(); closeNlDlg(); });
 
   // ── 坐標平面：輸入範圍與標記產生坐標平面（coord-gen.js；docs/notes/tactile-coord.md） ──
-  //   pg.coords = [{ id, xFrom, xTo, yFrom, yTo, step, yStep, marks, every, ptLabel, vertex, grid, sign, ans }]（範圍、marks 是輸入的文字；舊檔沒有 yStep、ptLabel、vertex）
+  //   pg.coords = [{ id, xFrom, xTo, yFrom, yTo, step, yStep, autoRange, marks, every, ptLabel, vertex, center, focus, directrix, asym, grid, sign, ans }]（範圍、marks 是輸入的文字；舊檔沒有 yStep、ptLabel 和自動標出的 vertex～asym）
   //   物件、標籤帶 tag「cp:<id>:…」；x 軸箭頭（axis:xr）刪掉了就不算；改內容照原來的位置重畫（搬過的也照搬過的位置）
   const cpDlg = $('#cpDlg');
   const CP_KEY = 'tactile-coord-opts';
   const cpsOf = pg => pg.coords || (pg.coords = []);
   const liveCps = pg => cpsOf(pg).filter(c => objsOf(pg).some(o => o.tag === `cp:${c.id}:axis:xr`));
   const cpCfg = c => CoordGen.setup(c.xFrom, c.xTo, c.yFrom, c.yTo, c.step, c.yStep);
+  const CP_AUTO = [['vertex', '#cpVertex'], ['center', '#cpCenter'], ['focus', '#cpFocus'], ['directrix', '#cpDirectrix'], ['asym', '#cpAsym']];
   const cpAnswer = c => {
     if (!c.marks.trim()) return '';
-    const { items } = CoordGen.parseMarks(c.marks), cfg = c.vertex ? cpCfg(c) : null;
-    return CoordGen.answerText(cfg && cfg.ok ? CoordGen.withVertices(items, cfg) : items);
+    const { items } = CoordGen.parseMarks(c.marks), cfg = cpCfg(c);
+    return CoordGen.answerText(cfg.ok ? CoordGen.withAuto(items, cfg, c).items : items);
   };
   const cpNotes = rs => { const n = [...new Set(rs.flatMap(r => r.notes || []))]; return n.length ? '。⚠ ' + n.join('；') : ''; };
   let cpMode = 'new', cpOpener = null, cpTargetId = null;
@@ -3756,8 +3957,9 @@
     for (const [k, el] of [['xFrom', '#cpXFrom'], ['xTo', '#cpXTo'], ['yFrom', '#cpYFrom'], ['yTo', '#cpYTo'], ['step', '#cpStep']])
       if (o[k] != null) $(el).value = o[k];
     $('#cpYStep').value = o.yStep || '';
+    $('#cpAutoRange').checked = !!o.autoRange;   // 以前做的沒有記，照當時的範圍（手動）
     $('#cpPtLabel').value = o.ptLabel === 'coord' ? 'coord' : 'name';
-    $('#cpVertex').checked = !!o.vertex;
+    for (const [k, el] of CP_AUTO) $(el).checked = !!o[k];
     if (o.every != null) $('#cpEvery').value = String(o.every);
     for (const [k, el] of [['grid', '#cpGrid'], ['sign', '#cpSign'], ['ans', '#cpAns']])
       if (typeof o[k] === 'boolean') $(el).checked = o[k];
@@ -3766,8 +3968,8 @@
     const ev = $('#cpEvery').value;
     return {
       xFrom: $('#cpXFrom').value.trim(), xTo: $('#cpXTo').value.trim(), yFrom: $('#cpYFrom').value.trim(), yTo: $('#cpYTo').value.trim(),
-      step: $('#cpStep').value.trim(), yStep: $('#cpYStep').value.trim(), every: /^\d+$/.test(ev) ? +ev : ev,
-      ptLabel: $('#cpPtLabel').value, vertex: $('#cpVertex').checked,
+      autoRange: $('#cpAutoRange').checked, step: $('#cpStep').value.trim(), yStep: $('#cpYStep').value.trim(), every: /^\d+$/.test(ev) ? +ev : ev,
+      ptLabel: $('#cpPtLabel').value, ...Object.fromEntries(CP_AUTO.map(([k, el]) => [k, $(el).checked])),
       grid: $('#cpGrid').checked, sign: $('#cpSign').checked, ans: $('#cpAns').checked,
     };
   }
@@ -3778,11 +3980,20 @@
   }
   function saveCpOpts(o) { try { localStorage.setItem(CP_KEY, JSON.stringify(o)); } catch (e) {} }
 
-  const cpShapes = (c, cfg, items, d = {}) => CoordGen.build({ id: c.id, area: AREA, cfg, items, every: c.every, ptLabel: c.ptLabel, vertex: c.vertex, grid: c.grid, sign: c.sign, dx: d.dx, dy: d.dy }, clockBrl);
+  const cpShapes = (c, cfg, items, d = {}) => CoordGen.build({ ...c, area: AREA, cfg, items, dx: d.dx, dy: d.dy }, clockBrl);
   // 一題的文字 → { items } 或 { error }
+  //   f 是對話框的欄位；自動範圍時照這一題的標記決定（算出來的範圍一樣存進 pg.coords，另記 autoRange）
+  function cpProblem(line, f) {
+    const meta = { ...Object.fromEntries(['xFrom', 'xTo', 'yFrom', 'yTo', 'step', 'yStep', 'autoRange', 'every', 'ptLabel', 'grid', 'sign', ...CP_AUTO.map(([k]) => k)].map(k => [k, f[k]])) };
+    if (f.autoRange) Object.assign(meta, CoordGen.autoRange(CoordGen.parseMarks(line).items, f));
+    const cfg = CoordGen.setup(meta.xFrom, meta.xTo, meta.yFrom, meta.yTo, meta.step, meta.yStep);
+    if (cfg.error) return { error: cfg.error, range: true };
+    return { cfg, meta, ...cpParse(line, cfg) };
+  }
   function cpParse(line, cfg) {
-    const { items, bad } = CoordGen.parseMarks(line);
-    if (bad.length) return { error: `看不懂這些標記：${bad.join('、')}（寫法例：A(2,3)、○(1,-2)、A-B-C-A、射線 A-B-、直線 -A-B-、y=2x+1、x=-2、y=x²-2x-3；式子最多到二次）` };
+    const { items, bad, why } = CoordGen.parseMarks(line);
+    if (why.length) return { error: `${bad.join('、')}：${[...new Set(why)].join('；')}` };
+    if (bad.length) return { error: `看不懂這些標記：${bad.join('、')}（寫法例：A(2,3)、○(1,-2)、A-B-C-A、射線 A-B-、直線 -A-B-、y=2x+1、x=-2、y=x²-2x-3、x²/9+y²/4=1）` };
     const und = CoordGen.undefinedNames(items);
     if (und.length) return { error: `連線用到的點沒有寫坐標：${und.join('、')}（例：A(0,0) B(3,4) A-B）` };
     const out = CoordGen.outside(items, cfg);
@@ -3800,17 +4011,41 @@
     $('#cpNewOpts').hidden = mode === 'edit';
     $('#cpAnsBtn').hidden = mode === 'edit';
     $('#cpOk').textContent = mode === 'edit' ? '重畫' : '產生';
-    $('#cpMarksLabel').textContent = mode === 'edit' ? '標記' : '標記（一行一題，一題一頁）';
-    $('#cpMarks').rows = mode === 'edit' ? 1 : 3;
+    $('#cpMarksLabel').textContent = mode === 'edit' ? '標記（一行一項）' : '標記（一行一項；好幾題時空一行隔開，一題一頁）';
     $('#cpMsg').textContent = '';
-    if (mode === 'edit') { setCpFields(target); $('#cpMarks').value = target.marks; }
+    for (const id of ['#cpHelp', '#cpRange', '#cpStyle', '#cpAuto']) $(id).open = false;
+    if (mode === 'edit') { setCpFields(target); $('#cpMarks').value = CoordGen.toLines(target.marks); }
     else {
       loadCpOpts();
+      $('#cpAutoRange').checked = true;
       $('#cpStart').value = nextQuestionNo();
       $('#cpForm').cpWhere.value = 'new';
     }
+    showCpCount(); showCpSums();
     cpDlg.showModal();
     $('#cpMarks').focus(); $('#cpMarks').select();
+  }
+  // 標記下面的「共 N 題」：以前是一行一題，免得好幾題忘了空行變成同一題
+  function showCpCount() {
+    const n = CoordGen.splitProblems($('#cpMarks').value).length;
+    const t = cpMode === 'edit' ? (n > 1 ? `共 ${n} 題（修改一次只能一題，中間不要空行）` : '') : n ? `共 ${n} 題` : '';
+    if ($('#cpCount').textContent !== t) $('#cpCount').textContent = t;
+  }
+  // 範圍、標示方式、自動標出收起來時，標題直接寫目前的設定
+  function showCpSums() {
+    const autos = CP_AUTO.filter(([, el]) => $(el).checked).map(([, el]) => $(el).parentNode.textContent.trim().replace(/（.*/, ''));
+    $('#cpAutoSum').textContent = '自動標出：' + (autos.join('、') || '沒有');
+    // 自動範圍：欄位填上算出來的（好幾題時是第一題的），要改時從這裡改起
+    const f = cpFields(), probs = CoordGen.splitProblems($('#cpMarks').value);
+    if (f.autoRange) {
+      const a = CoordGen.autoRange(CoordGen.parseMarks(probs[0] || '').items, f);
+      for (const [k, el] of [['xFrom', '#cpXFrom'], ['xTo', '#cpXTo'], ['yFrom', '#cpYFrom'], ['yTo', '#cpYTo'], ['step', '#cpStep'], ['yStep', '#cpYStep']]) $(el).value = f[k] = a[k];
+    }
+    const txt = `x ${f.xFrom}～${f.xTo}、y ${f.yFrom}～${f.yTo}、` + (f.yStep && f.yStep !== f.step ? `x 每格 ${f.step}、y 每格 ${f.yStep}` : `每格 ${f.step}`);
+    $('#cpRangeSum').textContent = f.autoRange ? '範圍：自動（' + (probs.length > 1 ? '每題各自決定' : txt) + '）' : '範圍：手動（' + txt + '）';
+    const short = { one: '只標 1', points: '標點的坐標', auto: '每格標數字', none: '不標數字' }, ev = $('#cpEvery').value;
+    $('#cpStyleSum').textContent = '標示方式：' + [$('#cpPtLabel').value === 'coord' ? '名字和坐標' : '名字', short[ev] || (ev === '1' ? '每一格標數字' : `每 ${ev} 格標數字`),
+      $('#cpSign').checked ? '有數字記號' : '沒有數字記號', $('#cpGrid').checked ? '有格線' : '沒有格線', $('#cpAns').checked ? '標題寫答案' : '標題不寫答案'].join('、');
   }
   function closeCpDlg() {
     cpDlg.close();
@@ -3825,22 +4060,20 @@
 
   function generateCoords() {
     const msg = $('#cpMsg'), f = cpFields();
-    const cfg = CoordGen.setup(f.xFrom, f.xTo, f.yFrom, f.yTo, f.step, f.yStep);
-    if (cfg.error) { msg.textContent = cfg.error; return false; }
-    const meta = { xFrom: f.xFrom, xTo: f.xTo, yFrom: f.yFrom, yTo: f.yTo, step: f.step, yStep: f.yStep, every: f.every, ptLabel: f.ptLabel, vertex: f.vertex, grid: f.grid, sign: f.sign };
 
     if (cpMode === 'edit') {
       const pg = pages[cur], c = liveCps(pg).find(x => x.id === cpTargetId);
       if (!c) { msg.textContent = '找不到這個坐標平面'; return false; }
-      const lines = $('#cpMarks').value.split(/\r?\n/).filter(s => s.trim());
-      if (lines.length > 1) { msg.textContent = '改坐標平面一次只能一題（標記寫在同一行）'; return false; }
-      const marks = (lines[0] || '').trim(), p = cpParse(marks, cfg);
-      if (p.error) { msg.textContent = p.error; return false; }
+      const probs = CoordGen.splitProblems($('#cpMarks').value);
+      if (probs.length > 1) { msg.textContent = '改坐標平面一次只能一題（中間不要空行）'; return false; }
+      const marks = /^(空白|無|-)$/.test(probs[0] || '') ? '' : probs[0] || '', p = cpProblem(marks, f);
+      if (p.error) { msg.textContent = p.error; if (p.range) $('#cpRange').open = true; return false; }
+      const { cfg, meta } = p;
       // 照原來的位置：原本的設定在頁面正中間時箭頭應該在哪，跟現在差多少就搬多少
       const now = CoordGen.locate(objsOf(pg), c.id), oldCfg = cpCfg(c);
       const old = oldCfg.ok ? cpShapes(c, oldCfg, CoordGen.parseMarks(c.marks).items) : null;
       const d = now && old && !old.error ? { dx: now.x[0] - old.tips.x[0], dy: now.y[1] - old.tips.y[1] } : {};
-      const next = { ...c, ...meta, marks };
+      const next = { ...c, ...meta, marks, ans: f.ans };
       const r = cpShapes(next, cfg, p.items, d);
       if (r.error) { msg.textContent = r.error; return false; }
       const before = snapshot(pg);
@@ -3849,23 +4082,28 @@
       const oldAns = cpAnswer(c), newAns = cpAnswer(next);
       pg.objs = CoordGen.strip(objsOf(pg), c.id).concat(r.objs);
       pg.labels = CoordGen.strip(pg.labels, c.id).concat(r.labels);
-      Object.assign(c, meta, { marks });
-      if (c.ans && oldAns && newAns && pg.title.includes(oldAns)) setPageTitle(pg, pg.title.replace(oldAns, newAns));
+      // 標題的答案：原本有就換掉（取消勾選就拿掉），剛勾選就加在後面；自己改過的標題不動
+      let title = pg.title || '';
+      if (c.ans && oldAns && title.includes(oldAns)) title = title.replace(oldAns, () => f.ans ? newAns : '').trim();
+      else if (f.ans && newAns && (!c.ans || !oldAns) && !title.includes(newAns)) title = (title + ' ' + newAns).trim();
+      Object.assign(c, meta, { marks, ans: f.ans });
+      if (title !== (pg.title || '')) setPageTitle(pg, title);
       selItems = []; float = null; selBox = null; selLabel = null;
       refreshAll();
       $('#edStatus').textContent = `坐標平面已重畫${newAns ? '：' + newAns : ''}（Ctrl+Z 復原）` + cpNotes([r]);
       return true;
     }
 
-    let lines = $('#cpMarks').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    let lines = CoordGen.splitProblems($('#cpMarks').value);
     if (!lines.length) lines = [''];
     const probs = [];
-    for (const line of lines) {
-      const p = cpParse(line, cfg);
-      if (p.error) { msg.textContent = (lines.length > 1 ? `「${line}」：` : '') + p.error; return false; }
-      probs.push({ marks: /^(空白|無|-)$/.test(line) ? '' : line, items: p.items });
+    for (const [k, line] of lines.entries()) {
+      const p = cpProblem(line, f);
+      if (p.range) { msg.textContent = p.error; $('#cpRange').open = true; return false; }
+      if (p.error) { msg.textContent = (lines.length > 1 ? `第 ${k + 1} 題（共 ${lines.length} 題）：` : '') + p.error; return false; }
+      probs.push({ marks: /^(空白|無|-)$/.test(line) ? '' : line, items: p.items, cfg: p.cfg, meta: p.meta });
     }
-    saveCpOpts({ ...meta, ans: f.ans });
+    saveCpOpts({ ...probs[0].meta, ans: f.ans });
     const where = $('#cpForm').cpWhere.value;
     let no = Math.max(1, Math.floor(+$('#cpStart').value) || 1);
 
@@ -3873,23 +4111,24 @@
       if (probs.length > 1) { msg.textContent = '放進目前這一頁一次只能一題；要一次做很多題請選「新的頁面」'; return false; }
       let pg = pages[cur];
       if (!pg) pg = addBlankPage();
-      const pr = probs[0], c = { id: newClockId(), ...meta, marks: pr.marks, ans: f.ans };
-      const r = cpShapes(c, cfg, pr.items);
+      const pr = probs[0], c = { id: newClockId(), ...pr.meta, marks: pr.marks, ans: f.ans };
+      const r = cpShapes(c, pr.cfg, pr.items);
       if (r.error) { msg.textContent = r.error; return false; }
       pushUndo(pg);
       objsOf(pg).push(...r.objs); pg.labels.push(...r.labels);
       cpsOf(pg).push(c);
       if (!pg.title) setPageTitle(pg, cpTitle(pr.marks ? no : null, cpAnswer(c), f.ans));
       refreshAll();
-      $('#edStatus').textContent = '已放上坐標平面（Ctrl+Z 復原）；要搬動請用「選取」工具拉框' + cpNotes([r]);
+      pickMod(pg, 'cp', c.id);
+      $('#edStatus').textContent = $('#edSay').textContent = '已放上坐標平面（Ctrl+Z 復原），已經選起來，可以直接拖曳或用方向鍵搬' + cpNotes([r]);
       return true;
     }
 
     // 新的頁面：一題一頁
     const built = [];
     for (const pr of probs) {
-      const c = { id: newClockId(), ...meta, marks: pr.marks, ans: f.ans };
-      const r = cpShapes(c, cfg, pr.items);
+      const c = { id: newClockId(), ...pr.meta, marks: pr.marks, ans: f.ans };
+      const r = cpShapes(c, pr.cfg, pr.items);
       if (r.error) { msg.textContent = r.error; return false; }
       built.push({ c, r, title: cpTitle(pr.marks ? no++ : null, cpAnswer(c), f.ans) });
     }
@@ -3922,9 +4161,11 @@
   $('#cpCancel').onclick = closeCpDlg;
   $('#cpForm').addEventListener('submit', e => { e.preventDefault(); if (generateCoords()) closeCpDlg(); });
   $('#cpMarks').addEventListener('keydown', e => {
-    if (e.key !== 'Enter' || e.isComposing) return;
-    if (cpMode === 'edit' ? !e.shiftKey : e.ctrlKey) { e.preventDefault(); $('#cpForm').requestSubmit(); }
+    if (e.key === 'Enter' && e.ctrlKey && !e.isComposing) { e.preventDefault(); $('#cpForm').requestSubmit(); }
   });
+  $('#cpMarks').addEventListener('input', () => { showCpCount(); showCpSums(); });
+  for (const el of ['#cpXFrom', '#cpXTo', '#cpYFrom', '#cpYTo', '#cpStep', '#cpYStep']) $(el).addEventListener('input', () => { $('#cpAutoRange').checked = false; showCpSums(); });
+  for (const el of ['#cpAutoRange', '#cpStyle', '#cpAuto']) $(el).addEventListener('change', showCpSums);
   cpDlg.addEventListener('cancel', e => { e.preventDefault(); closeCpDlg(); });
 
   // ── 統計圖：輸入項目與數值產生長條圖、折線圖、直方圖（barchart-gen.js；docs/notes/tactile-bar.md） ──
@@ -4045,7 +4286,8 @@
       bcsOf(pg).push(c);
       if (!pg.title && title) setPageTitle(pg, title);
       refreshAll();
-      $('#edStatus').textContent = `已放上${BC_NAMES[c.kind]}（Ctrl+Z 復原）；要搬動請用「選取」工具拉框`;
+      pickMod(pg, 'bc', c.id);
+      $('#edStatus').textContent = $('#edSay').textContent = `已放上${BC_NAMES[c.kind]}（Ctrl+Z 復原），已經選起來，可以直接拖曳或用方向鍵搬`;
       return true;
     }
     const replaceFirst = onlyEmptyPage();
@@ -4168,7 +4410,8 @@
       if (!pg.title && title) setPageTitle(pg, title);
       fillPie(pg, s.r.seeds);
       refreshAll();
-      $('#edStatus').textContent = '已放上圓餅圖（Ctrl+Z 復原）；要搬動請用「選取」工具拉框';
+      pickMod(pg, 'pc', c.id);
+      $('#edStatus').textContent = $('#edSay').textContent = '已放上圓餅圖（Ctrl+Z 復原），已經選起來，可以直接拖曳或用方向鍵搬';
       return true;
     }
     const replaceFirst = onlyEmptyPage();
@@ -4290,7 +4533,8 @@
       gdsOf(pg).push(b.c);
       if (!pg.title) setPageTitle(pg, b.title);
       refreshAll();
-      $('#edStatus').textContent = '已放上幾何圖形（Ctrl+Z 復原）；要搬動請用「選取」工具拉框' + warn;
+      pickMod(pg, 'gd', b.c.id);
+      $('#edStatus').textContent = $('#edSay').textContent = '已放上幾何圖形（Ctrl+Z 復原），已經選起來，可以直接拖曳或用方向鍵搬' + warn;
       return true;
     }
     const replaceFirst = onlyEmptyPage();

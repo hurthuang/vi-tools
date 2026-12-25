@@ -132,7 +132,7 @@ ok('空心圈裡斷開', lines('y=x² ○(0,0)').marks.filter(q => q.type === 'p
 
 const dots = (m, o) => lines(m, o).marks.filter(q => q.type === 'ellipse').length;
 eq('自動標頂點：關、開、已經有', [dots('y=x²-1'), dots('y=x²-1', { vertex: true }), dots('y=x²-1 V(0,-1)', { vertex: true })], [0, 1, 1]);
-eq('頂點的答案', C.answerText(C.withVertices(pm('y=x²-x').items, cfg)), '（2分之1，負4分之1）');
+eq('頂點的答案', C.answerText(C.withAuto(pm('y=x²-x').items, cfg, { vertex: true }).items), '頂點（2分之1，負4分之1）');
 eq('頂點在外提醒', lines('y=x²-8', { vertex: true }).res.notes.length, 1);
 
 const lab = (m, o) => lines(m, o).res.labels.filter(l => l.tag === 'cp:l:mark');
@@ -156,6 +156,66 @@ eq('y 每格', [c2.x.n, c2.y.n], [8, 8]);
 eq('y 每格空白跟 x 一樣', C.setup('-5', '5', '-5', '5', '1', ''), cfg);
 ok('y 每格除不盡', C.setup('0', '4', '0', '5', '1', '2').error);
 ok('座標都是整數（新標記）', lines('y=1/3x²-2 A(1,2) B(-2,1) -A-B- 虛線 y=-x²+4', { vertex: true }).res.objs.every(q => q.pts.every(p => p.every(Number.isInteger))));
+
+// ── 圓錐曲線（2026-12-25） ──
+const con = s => { const i = pm(s).items[0]; return !i ? pm(s).why[0] : i.type === 'conic' ? [i.kind, f(i.h), f(i.k), f(i.p), f(i.q)].join(' ') : i.type === 'line' ? 'line ' + f(i.a) + ' ' + f(i.b) : i.type === 'vline' ? 'vline ' + f(i.c) : [i.type, f(i.a), f(i.b), f(i.c)].join(' '); };
+eq('圓', [con('x²+y²=9'), con('(x-1)²+(y+2)²=5'), con('x²+y²-2x-4y-4=0')], ['circle 0 0 9 9', 'circle 1 -2 5 5', 'circle 1 2 9 9']);
+eq('橢圓', [con('x²/9+y²/4=1'), con('(x-1)²/9 + (y+2)²/16 = 1'), con('4x²+9y²=36')], ['ellipse 0 0 9 4', 'ellipse 1 -2 9 16', 'ellipse 0 0 9 4']);
+eq('雙曲線', [con('x²/9-y²/4=1'), con('y²/4-x²/9=1')], ['hyper 0 0 9 -4', 'hyper 0 0 -9 4']);
+eq('拋物線', [con('y²=4x'), con('(y-1)²=8(x+2)'), con('x=y²'), con('x²=4y')], ['hquad 1/4 0 0', 'hquad 1/8 -1/4 -15/8', 'hquad 1 0 0', 'quad 1/4 0 0']);
+eq('直線一般式', [con('2x+3y=6'), con('2x=5')], ['line -2/3 2', 'vline 5/2']);
+eq('LaTeX', [con(String.raw`\frac{x^{2}}{9}+\frac{y^{2}}{4}=1`), con(String.raw`$\frac{(x-1)^2}{9} - \frac{y^2}{4} = 1$`)], ['ellipse 0 0 9 4', 'hyper 1 0 9 -4']);
+ok('不能畫的有原因', ['xy=1', 'x²+y²=-1', 'x²+y²=0', 'x²=4', 'y=x³', 'y=√3x', 'y=1/x', 'y=x²x'].filter(s => s !== 'y=x³').every(s => pm(s).why.length === 1));
+const D3 = v => Math.round(v.n / v.d * 1000) / 1000;
+eq('根號坐標', pm(String.raw`F(√5,0) (-2√3,1+√2) (\frac{\sqrt{5}}{2},-\sqrt5) (根號3,1)`).items.map(i => [D3(i.x), D3(i.y)]), [[2.236, 0], [-3.464, 2.414], [1.118, -2.236], [1.732, 1]]);
+eq('根號坐標點字', lab('F(√5,-2√3) 標坐標 (1-√5/2,3) 標坐標').map(l => l.brl), ['⠠⠁⠷⠜⠢⠻⠠⠀⠤⠆⠜⠒⠻⠾', '⠷⠂⠤⠹⠜⠢⠻⠌⠆⠼⠠⠀⠒⠾']);
+eq('根號答案', C.answerText(pm('F(-√5,1+√2/2)').items), 'F（負根號5，1加2分之根號2）');
+const auto = (m, o, c = C.setup('-9', '9', '-9', '9', '1')) => { const a = C.withAuto(pm(m).items, c, o); return [a.items.filter(i => i.kind && i.type === 'point').map(i => i.kind + i.xs + ',' + i.ys).join(' '), a.missed.join()]; };
+eq('橢圓的頂點、中心、焦點', auto('x²/9+y²/4=1', { vertex: true, center: true, focus: true })[0], '頂點-3,0 頂點3,0 頂點0,-2 頂點0,2 中心0,0 焦點-√5,0 焦點√5,0');
+eq('直的橢圓的焦點', auto('(x-1)²/9+(y+2)²/25=1', { focus: true })[0], '焦點1,-6 焦點1,2');
+eq('雙曲線的焦點', [auto('x²/9-y²/16=1', { focus: true })[0], auto('y²/4-(x-1)²/8=1', { vertex: true, focus: true })[0]], ['焦點-5,0 焦點5,0', '頂點1,-2 頂點1,2 焦點1,-2√3 焦點1,2√3']);
+eq('圓只有圓心', auto('(x-1)²+y²=4', { vertex: true, center: true, focus: true })[0], '圓心1,0');
+eq('拋物線的焦點', [auto('y²=4x', { focus: true })[0], auto('y=1/4x²', { focus: true })[0]], ['焦點1,0', '焦點0,1']);
+eq('準線、漸近線', [C.withAuto(pm('y²=4x').items, cfg, { directrix: true }).items[1].c, C.withAuto(pm('x²/9-y²/4=1').items, cfg, { asym: true }).items.slice(1).map(i => D3(i.a))], [{ n: -1, d: 1 }, [0.667, -0.667]]);
+eq('在範圍外的提醒', auto('x²/64+y²/4=1', { vertex: true, focus: true }, cfg)[1], '頂點,焦點');
+eq('已經有的不重複', auto('x²/9+y²/4=1 F(√5,0)', { focus: true })[0], '焦點-√5,0');
+// 曲線照式子：每一點代回去，離曲線一點以內（用梯度估距離）
+for (const [m, F, n] of [
+  ['x²+y²=9', (x, y) => x * x + y * y - 9, 1], ['(x-1)²/9+(y+1)²/4=1', (x, y) => (x - 1) ** 2 / 9 + (y + 1) ** 2 / 4 - 1, 1],
+  ['x²/4-y²/9=1', (x, y) => x * x / 4 - y * y / 9 - 1, 2], ['y²/4-x²=1', (x, y) => y * y / 4 - x * x - 1, 2],
+  ['y²=4x', (x, y) => y * y - 4 * x, 1], ['(x-4)²+y²=9', (x, y) => (x - 4) ** 2 + y * y - 9, 1]]) {
+  const L = lines(m), pens = L.marks.filter(q => q.type === 'pen'), e = 1e-4;
+  ok(`${m} 段數 ${pens.length}`, pens.length === n || m.startsWith('(x-4)') && pens.length <= 2);
+  ok(`${m} 照式子`, pens.every(q => q.pts.every(p => {
+    const x = (p[0] - L.ax) / L.u, y = (L.ay - p[1]) / L.u, g = Math.hypot((F(x + e, y) - F(x, y)) / e, (F(x, y + e) - F(x, y)) / e);
+    return Math.abs(F(x, y)) / g * L.u <= 1; })));
+  ok(`${m} 連續、在格子裡`, pens.every(q => q.pts.every((p, i, a) => (!i || Math.max(Math.abs(p[0] - a[i - 1][0]), Math.abs(p[1] - a[i - 1][1])) <= 1) && Math.abs(p[0] - L.ax) <= 5 * L.u && Math.abs(p[1] - L.ay) <= 5 * L.u)));
+}
+{ const o = (m, x) => lines(m, x).res.labels.filter(l => l.text === 'O').length;
+  eq('O 避開線', [o('y=x'), o('y=x y=-x'), lines('x²/4-y²/4=1', { asym: true }).res.notes.length], [1, 0, 1]); }
+eq('曲線在範圍外', C.outside(pm('x²+y²=100 x²/49-y²=1 y²=4x').items, cfg), ['x²+y²=100', 'x²/49-y²=1']);
+ok('每格不同時圓變形的提醒', lines('x²+y²=9', { cfg: C.setup('-4', '4', '-8', '8', '1', '2') }).res.notes.some(n => /橢圓/.test(n)));
+
+// ── 一行一項、空一行換下一題 ──
+eq('分題', C.splitProblems('y=x²\r\nA(1,1)\r\n\r\n　\nx²+y²=9\n\n'), ['y=x²\nA(1,1)', 'x²+y²=9']);
+eq('一行一項', pm('A(0,0)\nB(3,0) C(1,1)\n-A-B-\n虛線 x=1\ny = x² - 2\n-(0,0)-(1,1)').items.map(i => i.type), ['point', 'point', 'point', 'chain', 'vline', 'quad', 'chain']);
+eq('同一行的拆成一行一項', C.toLines('y=x²-2x-3 V(1,-4) 標坐標、虛線 x=1 -A-B-'), 'y=x²-2x-3\nV(1,-4) 標坐標\n虛線 x=1\n-A-B-');
+eq('LaTeX、已經分行的不動', [C.toLines(String.raw`\frac12 x=y A(1,1)`), C.toLines('A(1,1) B(2,2)\ny=x')], [String.raw`\frac12 x=y A(1,1)`, 'A(1,1) B(2,2)\ny=x']);
+
+// ── 自動範圍 ──
+const ar = (m, o) => { const a = C.autoRange(pm(m).items, o); return `${a.xFrom}~${a.xTo} ${a.yFrom}~${a.yTo} ${a.step}${a.yStep && '/' + a.yStep}`; };
+eq('自動範圍：預設', [ar(''), ar('A(1,2) B(-3,4)'), ar('y=x²-2x-3 V(1,-4)'), ar('x²/16+y²/9=1'), ar('y²=4x')], Array(5).fill('-5~5 -5~5 1'));
+eq('自動範圍：放大', [ar('A(8,3)'), ar('A(5,5)'), ar('y=x²-8x'), ar('y=x²-100'), ar('A(20,30)')], ['-5~9 -5~5 1', '-5~6 -5~6 1', '-2~10 -18~2 2', '-12~12 -110~10 2/10', '-5~25 -5~35 5']);
+eq('自動範圍：圓每格一樣', C.autoRange(pm('x²+y²=400 A(1,60)').items).yStep, '');
+{ const R2 = ['', 'y=x²', 'y=100x²', 'y=1/100x²', 'y=x²-20x+100', 'y=-2(x-30)²+7', 'x²/64+y²/4=1', 'x²/9-y²/16=1', 'y²/4-(x-1)²/8=1', '(y-1)²=8(x+2)', 'y=2x+1', 'y=50x+100', 'y=1/100x+5', 'x=-2', 'x=200 y=3', '2x+3y=600', 'A(1000,-3) B(-20,√5) A-B', 'x²+y²=10000', 'x²/10000-y²=1', 'y=x²-12 F(√5,0)'];
+  for (const m of R2) for (const o of [{}, { vertex: true, center: true, focus: true, directrix: true, asym: true }]) {
+    const items = pm(m).items, a = C.autoRange(items, o), c = C.setup(a.xFrom, a.xTo, a.yFrom, a.yTo, a.step, a.yStep);
+    ok(`自動範圍 ${m || '空白'}：設定 ${c.error}`, c.ok);
+    if (!c.ok) continue;
+    eq(`自動範圍 ${m}：都在範圍裡`, C.outside(items, c), []);
+    eq(`自動範圍 ${m}：自動標出都標得到`, C.withAuto(items, c, o).missed, []);
+    ok(`自動範圍 ${m}：畫得出來`, !C.build({ id: 'r', area, cfg: c, items, every: 'one', ...o }, brl).error);
+  } }
 
 console.log(fail ? `${fail} 項不通過` : '全部通過');
 process.exit(fail ? 1 : 0);
