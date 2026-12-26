@@ -49,6 +49,7 @@
 | [點字輸出匯出 (brailleExport)](https://github.com/hurthuang/NVDA-brailleExport) | 擷取點字顯示器畫面，匯出為 Unicode 點字或 BRF 檔案 |
 | [光點驅動 (metecBD)](https://github.com/hurthuang/metecBD-nvda-addon) | 光點點字顯示器 NVDA 驅動附加元件 |
 | [大字顯示 (largePrint)](https://github.com/hurthuang/NVDA-largePrint) | 把 NVDA 念的句子用大字重新畫出來，放大很多倍也清楚，適合低視力使用者 |
+| [Nemeth 數學式 (nemethWord)](https://github.com/hurthuang/NVDA-nemethWord) | 用點字打 Nemeth，在 Word、LibreOffice 插入與修改數學式；也讓 NVDA 讀得到 MathType 算式 |
 
 ## 技術說明
 
