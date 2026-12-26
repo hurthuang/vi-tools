@@ -312,6 +312,7 @@
       </div>
 
       <h3>標籤</h3>
+      <div id="labelWarn" class="warn" role="status"></div>
       <div id="labelList"></div>
       <div class="field" style="margin-top:6px"><span>新增</span><input data-role="newLabel" type="text" class="brl-edit" placeholder="文字或點字，再用「標籤」工具點圖上位置"></div>
       <div class="bar">
@@ -626,6 +627,7 @@
 <script src="numline-gen.js"></script>
 <script src="coord-gen.js"></script>
 <script src="math-editor.js"></script>
+<script src="label-braille.js"></script>
 <script src="barchart-gen.js"></script>
 <script src="piechart-gen.js"></script>
 <script src="geo-gen.js"></script>
@@ -647,8 +649,45 @@
   const SUPP_KEY = 'vi-bt-zh-supplement-enabled';
   const suppOn = () => { try { return localStorage.getItem(SUPP_KEY) === '1'; } catch (e) { return false; } };
   // 非標準空白（shared.js）：全形空白等當空格，零寬字元刪除
-  const titleBraille = t => toBraille(normalizeSpaces(t), { supplement: suppOn() });
-  const labelBraille = t => toBraille(normalizeSpaces(t), { lowerDigits: true, supplement: suppOn() }).braille;
+  // 點字：背景的「文字轉點字」「數學點字」（label-braille.js；docs/notes/tactile-label.md）。
+  //   還沒載入好（或載入失敗）時先用 prn-core.js 的簡單轉換，記在 drafts，載入好了 redoDrafts() 重轉
+  const LB = window.vitoolsLabelBraille;
+  const drafts = new Map(), modMiss = new Set();
+  function textBraille(text, title) {
+    const t = normalizeSpaces(text), r = LB.convert(t, { title, supplement: suppOn() });
+    if (r) return r;
+    const d = toBraille(t, title ? { supplement: suppOn() } : { lowerDigits: true, supplement: suppOn() });
+    drafts.set((title ? 'T' : 'L') + text, d.braille);
+    if (LB.ready('') && !LB.ready(t) && !LB.mathFailed()) LB.loadMath().then(redoDrafts, redoDrafts);
+    return d;
+  }
+  const titleBraille = t => textBraille(t, true);
+  const labelInfo = t => textBraille(t, false);
+  const labelBraille = t => labelInfo(t).braille;
+  // 用簡單轉換轉的標題、標籤重轉；手改過的、編輯檔裡原本的點字不動
+  function redoDrafts() {
+    let n = 0;
+    const old = new Map(drafts); drafts.clear();
+    for (const pg of pages) {
+      if (pg.title && old.get('T' + pg.title) === pg.titleBrl) { const b = titleBraille(pg.title).braille; if (b !== pg.titleBrl) { pg.titleBrl = b; n++; } }
+      for (const lb of pg.labels || []) {
+        if (lb.manual || !lb.text || old.get('L' + lb.text) !== lb.brl) continue;
+        const b = labelBraille(lb.text);
+        if (b === lb.brl) continue;
+        if (lb.x != null) lb.x = Math.round(lb.x + (brlWidth(lb.brl) - brlWidth(b)) / 2);
+        lb.brl = b; n++;
+      }
+    }
+    const pg = pages[cur];
+    if (!pg) return;
+    if (n) {
+      // 正在打字的那一欄不能重建，只換點字
+      if (document.activeElement !== titleBrlEl) titleBrlEl.value = pg.titleBrl || '';
+      for (const lb of pg.labels) { const out = lb._row && lb._row.querySelector('.brl'); if (out && document.activeElement !== out) out.value = lb.brl; }
+      drawEditor(); updateThumb();
+    }
+    showTitleWarn(pg); showLabelWarn();
+  }
   const defaultOpts = () => ({ mode: 'auto', scale: 100, threshold: 180, thin: true, hideText: true, shade: true, dropSpecks: true, blankLabels: true, straighten: true });
 
   const $ = s => document.querySelector(s);
@@ -2428,9 +2467,22 @@
     renderLabelList();
   }
 
+  const LB_FAIL = '點字轉換沒有載入完整（請用網址開啟，不要直接開檔案，再重新整理）；有些符號會沒有點字';
+  // 標籤裡轉不出點字的字：列在標籤清單上面（手改過點字的不算）
+  function showLabelWarn() {
+    const pg = pages[cur], miss = new Set();
+    for (const lb of (pg && pg.labels) || []) {
+      if (!lb.text || !LB.ready(lb.text)) continue;
+      const r = labelInfo(lb.text);
+      if (r.missing.length && r.braille === lb.brl) r.missing.forEach(c => miss.add(c));
+    }
+    const s = miss.size ? '標籤裡這些字查不到點字：' + [...miss].join(' ') + '（可直接改點字欄）' : '';
+    if ($('#labelWarn').textContent !== s) $('#labelWarn').textContent = s;
+  }
   function showTitleWarn(pg) {
     const miss = titleBraille(pg.title).missing;
-    $('#titleWarn').textContent = !PrnCore.zhReady() && miss.length ? '中文點字表還沒載入（或載入失敗：請用網址開啟，不要直接開檔案）；國字點字可直接在點字欄輸入'
+    if (LB.failed()) { $('#titleWarn').textContent = LB_FAIL; return; }
+    $('#titleWarn').textContent = !LB.ready(pg.title) ? '' : !PrnCore.zhReady() && miss.length ? '中文點字表還沒載入（或載入失敗：請用網址開啟，不要直接開檔案）；國字點字可直接在點字欄輸入'
       : miss.length ? '查不到點字：' + miss.join(' ') + '（可直接改點字欄）' : '';
   }
 
@@ -2494,12 +2546,13 @@
       out.classList.toggle('manual', !!lb.manual);
       const focus = () => { selLabel = lb; drawEditor(); markSelectedRow(); };
       inp.onfocus = focus; out.addEventListener('focus', focus);
-      inp.oninput = () => { lb.text = inp.value; lb.brl = labelBraille(lb.text); lb.manual = false; out.value = lb.brl; out.classList.remove('manual'); markDirty(); drawEditor(); updateThumb(); };
-      out.oninput = () => { lb.brl = out.value; lb.manual = true; out.classList.add('manual'); markDirty(); drawEditor(); updateThumb(); };
+      inp.oninput = () => { lb.text = inp.value; lb.brl = labelBraille(lb.text); lb.manual = false; out.value = lb.brl; out.classList.remove('manual'); markDirty(); drawEditor(); updateThumb(); showLabelWarn(); };
+      out.oninput = () => { lb.brl = out.value; lb.manual = true; out.classList.add('manual'); markDirty(); drawEditor(); updateThumb(); showLabelWarn(); };
       el.querySelector('button').onclick = () => { pushUndo(pg); pg.labels.splice(pg.labels.indexOf(lb), 1); if (selLabel === lb) selLabel = null; renderLabelList(); drawEditor(); updateThumb(); };
       lb._row = el;
       box.appendChild(el);
     });
+    showLabelWarn();
   }
   function markSelectedRow() { for (const lb of pages[cur].labels) lb._row && lb._row.classList.toggle('sel', lb === selLabel); }
 
@@ -3591,11 +3644,7 @@
         fetch('bt-zh-supplement-rules.json').then(r => r.ok ? r.json() : []).catch(() => []),
       ]);
       PrnCore.loadZh(ctb, supp);
-      for (const pg of pages) {
-        if (pg.title) pg.titleBrl = titleBraille(pg.title).braille;
-        for (const lb of pg.labels) if (!lb.manual) lb.brl = labelBraille(lb.text);
-      }
-      if (pages.length) refreshAll();
+      redoDrafts();
     } catch (e) {
       console.warn('點字表載入失敗：', e);
     }
@@ -3610,7 +3659,32 @@
   const liveClocks = pg => clocksOf(pg).filter(c => objsOf(pg).some(o => o.tag === `clk:${c.id}:face`));
   let clockSeq = 0, clockMode = 'new', clockOpener = null;
   const newClockId = () => Date.now().toString(36) + (clockSeq++).toString(36);
-  const clockBrl = { toBraille: t => labelBraille(t), brlWidth, height: BRL_HEIGHT };
+  const clockBrl = { toBraille: t => { const r = labelInfo(t); r.missing.forEach(c => modMiss.add(c)); return r.braille; }, brlWidth, height: BRL_HEIGHT };
+
+  // 模組的標籤產生時就排好位置，所以送出前先等點字轉換載入好；轉不出來的字在產生後提醒
+  LB.load().then(redoDrafts, redoDrafts);
+  const MOD_FORMS = { ckForm: '#ckMsg', nlForm: '#nlMsg', cpForm: '#cpMsg', bcForm: '#bcMsg', pcForm: '#pcMsg', gdForm: '#gdMsg' };
+  let modBusy = false;
+  document.addEventListener('submit', async e => {
+    const form = e.target, msg = MOD_FORMS[form.id] && $(MOD_FORMS[form.id]);
+    if (!msg) return;
+    const text = [...form.querySelectorAll('textarea, input[type=text], input:not([type])')].map(x => x.value).join('\n');
+    const needBt = !LB.ready('') && !LB.failed(), needNc = !LB.failed() && !LB.mathFailed() && LB.needsMath(text) && !LB.ready(text);   // t2b 載不到就全用簡單轉換，不等
+    if (!needBt && !needNc && !modBusy) { modMiss.clear(); $('#edStatus').textContent = '\u00a0'; return; }
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (modBusy) return;
+    modBusy = true; msg.textContent = '載入點字轉換…';
+    try { if (needBt) await LB.load(); } catch (err) { /* 用簡單轉換 */ }
+    try { if (needNc && !LB.failed()) await LB.loadMath(); } catch (err) { /* 同上 */ }
+    modBusy = false; msg.textContent = '';
+    if (form.closest('dialog').open) form.requestSubmit(e.submitter || undefined);   // 等的時候取消了就不送
+  }, true);
+  for (const id in MOD_FORMS) $('#' + id).closest('dialog').addEventListener('close', () => {
+    if (!modMiss.size || !$('#edStatus').textContent.trim()) { modMiss.clear(); return; }
+    const s = '。這些字查不到點字：' + [...modMiss].join(' ') + '（可在右邊標籤清單直接改點字欄）';
+    modMiss.clear();
+    $('#edStatus').textContent += s; $('#edSay').textContent = $('#edStatus').textContent;
+  });
   const clockCm = scale => (ClockGen.fitRadius(AREA, scale) * 2 * 25.4 / PrnCore.DPI / 10).toFixed(0);
 
   function loadClockOpts() {

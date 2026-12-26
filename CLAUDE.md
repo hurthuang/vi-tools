@@ -1130,6 +1130,7 @@ wordsign、B&B 等）做往返測試，除了上述兩個發現以外全部正�
 - [點字教材網頁版](docs/notes/nemeth-book.md)
 - [珠算練習](docs/notes/abacus.md)、[珠算 NVDA 實測清單](docs/notes/abacus-test.md)
 - [觸摸圖：畫的圖形是物件、編輯檔 .tactile](docs/notes/tactile-objects.md)：`pg.objs`、點選與對齊、浮動選取帶物件、編輯檔格式
+- [觸圖製作的標籤、標題點字](docs/notes/tactile-label.md)：label-braille.js 在背景（隱藏的 iframe）用文字轉點字（`vitoolsLabel`）與數學點字轉；改了那兩頁的轉換要開 reg-label.html
 - [觸圖製作的時鐘](docs/notes/tactile-clock.md)：clock-gen.js（時間 → 鐘面物件、改時間）、「🕒 時鐘」對話框、`pg.clocks` 與物件 tag、答案清單；檢查 tools/check-clock.mjs
 - [觸圖製作的數線](docs/notes/tactile-numline.md)：numline-gen.js（範圍、點、不等式範圍、跳躍 → 物件；Nemeth 數字點字）、「📏 數線」對話框、`pg.numlines` 與物件 tag、改內容；檢查 tools/check-numline.mjs
 - [觸圖製作的坐標平面](docs/notes/tactile-coord.md)：coord-gen.js（x、y 範圍、點、線段／射線／直線、拋物線、圓、橢圓、雙曲線 → 物件；數字點字用 numline-gen.js）、「📐 坐標」對話框、`pg.coords` 與物件 tag、改內容；檢查 tools/check-coord.mjs

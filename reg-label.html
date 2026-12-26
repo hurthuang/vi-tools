@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>觸圖標籤點字回歸測試</title>
+<style>body{font-family:sans-serif;margin:1.5em}td,th{border:1px solid #999;padding:3px 8px}table{border-collapse:collapse}.bad{background:#fdd}</style>
+</head>
+<body>
+<h1>觸圖標籤點字回歸測試</h1>
+<p>觸圖製作的標籤、標題（label-braille.js → 文字轉點字、數學點字）；說明見 docs/notes/tactile-label.md。改了那兩頁的轉換後開這頁看有沒有變。</p>
+<p id="sum" role="status">載入中…</p>
+<table><thead><tr><th>種類</th><th>文字</th><th>結果</th><th>應為</th></tr></thead><tbody id="rows"></tbody></table>
+<script src="math-editor.js"></script>
+<script src="label-braille.js"></script>
+<script>
+const LABEL = [
+  ['A', '⠠⠁'], ['B', '⠠⠃'], ['y', '⠽'], ['AB', '⠠⠁⠠⠃'], ['M₁', '⠠⠍⠂'], ['M1', '⠠⠍⠂'], ['A₁₂', '⠠⠁⠂⠆'], ['θ₁', '⠨⠹⠂'], ['a₁b₂', '⠁⠂⠃⠆'], ['A′', '⠠⠁⠄'],
+  ['1921', '⠼⠂⠔⠆⠂'], ['-3', '⠤⠼⠒'], ['－3', '⠤⠼⠒'], ['x=-3', '⠭⠀⠨⠅⠀⠤⠼⠒'], ['(2,3)', '⠷⠆⠠⠀⠒⠾'], ['A(-3,4)', '⠠⠁⠷⠤⠒⠠⠀⠲⠾'], ['1/2', '⠼⠂⠌⠆'],
+  ['½', '⠹⠂⠌⠆⠼'], ['2½', '⠼⠆⠸⠹⠂⠌⠆⠸⠼'], ['-½', '⠤⠹⠂⠌⠆⠼'], ['√2', '⠜⠆⠻'], ['cm²', '⠉⠍⠘⠆'], ['60°', '⠼⠖⠴⠘⠨⠡'], ['30°N', '⠼⠒⠴⠘⠨⠡⠠⠝'], ['25%', '⠼⠆⠢⠈⠴'],
+  ['km/h', '⠅⠍⠌⠓'], ['10~20', '⠼⠂⠴⠘⠼⠆⠴'], ['{x}', '⠨⠷⠭⠨⠾'], ['Ω', '⠨⠠⠺'], ['Δx', '⠨⠠⠙⠭'], ['ΔABC', '⠫⠞⠠⠁⠠⠃⠠⠉'], ['５Ａ', '⠼⠢⠠⠁'],
+  ['圖1', '⠋⠌⠂⠀⠼⠂'], ['第1題', '⠙⠡⠐⠀⠼⠂⠀⠋⠡⠂'], ['甲', '⠅⠾⠈'], ['男性', '⠝⠧⠂⠑⠽⠐'], ['=', '⠨⠅'], ['NT$50', '⠠⠝⠠⠞⠫⠼⠢⠴'],
+  ['$\\frac{1}{2}$', '⠹⠂⠌⠆⠼'], ['面積$\\sqrt{2}$公分', '⠍⠞⠐⠅⠡⠄⠀⠜⠆⠻⠀⠅⠯⠄⠟⠥⠄'], ['$x^2+1$', '⠭⠘⠆⠐⠬⠂'], ['⠠⠁⠀⠼⠂', '⠠⠁⠀⠼⠂'],
+];
+const TITLE = [
+  ['選擇 4. 圖一', '⠑⠘⠈⠓⠮⠂⠀⠼⠙⠲⠀⠋⠌⠂⠡⠄'], ['第1題(A)', '⠙⠡⠐⠀⠼⠁⠀⠋⠡⠂⠷⠠⠁⠾'], ['圖M₁', '⠋⠌⠂⠀⠠⠍⠂'], ['時間/秒', '⠊⠱⠂⠅⠞⠄⠌⠍⠪⠈'],
+];
+(async () => {
+  const LB = vitoolsLabelBraille;
+  try { await LB.load(); await LB.loadMath(); } catch (e) { document.getElementById('sum').textContent = '載入失敗：' + e.message; return; }
+  let bad = 0; const all = [...LABEL.map(c => ['標籤', ...c]), ...TITLE.map(c => ['標題', ...c])];
+  const row = (kind, text, got, want) => {
+    const ok = got === want, tr = document.createElement('tr'); if (!ok) { bad++; tr.className = 'bad'; }
+    for (const s of [kind, text, got, ok ? '✓' : want]) { const td = document.createElement('td'); td.textContent = s; tr.append(td); }
+    document.getElementById('rows').append(tr);
+  };
+  for (const [kind, text, want] of all) row(kind, text, LB.convert(text, { title: kind === '標題' }).braille, want);
+  // 轉不出來的要列出來
+  row('提示', 'É', LB.convert('É').missing.join(' '), 'É');
+  row('提示', '$\\frac{1$', LB.convert('$\\frac{1$').missing.join(' '), '$\\frac{1$');
+  const n = all.length + 2;
+  document.getElementById('sum').textContent = `${n - bad} / ${n} 通過` + (bad ? `，${bad} 筆不同` : '');
+})();
+</script>
+</body>
+</html>

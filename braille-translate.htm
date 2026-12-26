@@ -3419,6 +3419,70 @@ function _getLineModeKey() {
     return mode + '|' + nemeth + '|' + exam + '|' + groups + '|' + _customRulesVersion + '|' + _btZhEditsVersion + '|' + lowGrade + '|' + _btMath.version;
 }
 
+// ════════════════════════════════════════════════════════════
+//  給別的頁用的標籤轉換（觸圖製作的 label-braille.js 在隱藏的 iframe 裡呼叫；docs/notes/tactile-label.md）
+//  固定用電腦八點＋Nemeth 數學，不看這頁的設定；標題（opts.title）不勾 Nemeth，數字是上位
+// ════════════════════════════════════════════════════════════
+let _labelMode = false;   // true 時不把 ~ @ ^ _ { } | 當成手打的 ASCII 點字
+window.vitoolsLabel = (() => {
+    const LOW = '⠴⠂⠆⠒⠲⠢⠖⠶⠦⠔', UP = '⠚⠁⠃⠉⠙⠑⠋⠛⠓⠊';
+    const isLetter = c => /[A-Za-z\u0370-\u03ff]/.test(c || '');
+    async function ready() {
+        for (let t = Date.now(); !isLoaded; ) {
+            if (Date.now() - t > 30000) throw new Error('點字規則載入失敗');
+            await new Promise(r => setTimeout(r, 50));
+        }
+        await loadBuiltinZhRules();
+    }
+    function tokensOf(text, title) {
+        const en = document.getElementById('en-mode'), nem = document.getElementById('nemeth-mode'), old = [en.value, nem.checked];
+        en.value = 'comp8'; nem.checked = !title; _labelMode = true;
+        try { return _getLineTokens(text, ['label', title ? 1 : 0, isZhSupplementEnabled() ? 1 : 0, _customRulesVersion].join('|')).map(t => ({ ...t })); }
+        finally { en.value = old[0]; nem.checked = old[1]; _labelMode = false; }
+    }
+    // opts.first：這段文字是標籤的開頭（前面沒有算式）
+    function convert(text, opts = {}) {
+        const toks = tokensOf(text, opts.title), missing = [];
+        let out = '', prev = null;
+        for (const t of toks) {
+            let b = t.braille || '';
+            const c0 = [...(t.text || '')][0] || '';
+            if (t.isEnglish) {
+                // 字母後面的數字當下標：不加數字記號、下位數字（M1 → ⠠⠍⠂）
+                const cells = [...b]; let k = 0;
+                for (const m of (t.text || '').matchAll(/([A-Za-z])(\d+)/g)) {
+                    k = cells.indexOf('⠼', Math.max(k, 1));
+                    if (k < 0) break;
+                    cells.splice(k, 1);
+                    for (let j = 0; j < m[2].length; j++) { const u = UP.indexOf(cells[k + j]); if (u >= 0) cells[k + j] = LOW[u]; }
+                    k += m[2].length;
+                }
+                b = cells.join('');
+            }
+            // M₁：字母（或前一個下標數字）後面的下標數字，不加下標記號
+            if (/^[₀-₉]$/.test(t.text) && b[0] === '⠰' && prev && isLetter(prev.sub || [...prev.text].pop())) { b = b.slice(1); t.sub = 'x'; }
+            // Nemeth：開頭、空方後的數字要有數字記號，前面有負號也一樣（-3 → ⠤⠼⠒）；座標、列舉的逗號後面照原本的
+            if (!opts.title && /[0-9]/.test(c0) && b[0] !== '⠼') {
+                const minus = prev && /^[-−]$/.test(prev.text), before = minus ? out.slice(0, -prev.b.length) : out;
+                if (before ? before.endsWith('⠀') && !before.endsWith('⠠⠀') : opts.first !== false) b = '⠼' + b;
+            }
+            // 希臘字母大寫：⠨⠠
+            if (/^[Α-Ω]$/.test(t.text) && b.length === 2 && b[0] === '⠨') b = '⠨⠠' + b[1];
+            // 標題的句點用文字的句點（選擇 4. → ⠼⠙⠲）
+            if (opts.title && t.text === '.') b = '⠲';
+            let cleaned = '';
+            for (const c of b) {
+                if (c >= '\u2800' && c <= '\u28ff') cleaned += String.fromCharCode(0x2800 + ((c.charCodeAt(0) - 0x2800) & 63));   // 觸圖是六點
+                else if (c.trim()) missing.push(c);
+            }
+            out += cleaned;
+            t.b = cleaned; t.text = t.text || ''; prev = t;
+        }
+        return { braille: out, missing: [...new Set(missing)] };
+    }
+    return { ready, convert };
+})();
+
 function _getLineTokens(line, modeKey) {
     const cached = _lineCache.get(line);
     if (cached && cached.key === modeKey) return cached.tokens;
@@ -4346,7 +4410,7 @@ function tokenizeWithCustom(text) {
         // ── 電腦八點：手打的 ASCII 點字（中文夾 Nemeth，例：",a,b<:}、#42~.*）整段一字對一方 ──
         // 用空格或中文隔開、全是 ASCII、有點字專用符號（" ~ { } | ` ^ @ _ 或 #數字）的一段；
         // 不然 " 會被當成引號、#42 的數字會被加數符轉成上位數字。中文句子裡的數字（每題 4 分）照舊
-        if (mode() === 'comp8' && ch > ' ' && ch <= '~' && (i === 0 || !/[\x21-\x7e]/.test(text[i - 1]))) {
+        if (mode() === 'comp8' && !_labelMode && ch > ' ' && ch <= '~' && (i === 0 || !/[\x21-\x7e]/.test(text[i - 1]))) {
             const chunk = /^[\x21-\x7e]+/.exec(text.slice(i))[0];
             if (_isAsciiBrlChunk(chunk)) {
                 pushTok({ text: chunk, braille: _asciiBrlToUnicode(chunk), isAsciiBrl: true });
