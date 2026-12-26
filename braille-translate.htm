@@ -567,7 +567,7 @@
 <!-- liblouis WebAssembly build -->
     <script src="ueb-g2-rules.js"></script>
 <script src="build-no-tables-utf32.js"></script>
-<script src="mcbopomofo-service.js" async onload="_onMcBLoad()"></script>
+<script src="mcbopomofo-service.js" async onload="window._onMcBLoad && _onMcBLoad()"></script>
 <script src="io-sync.js"></script>
 </head>
 <body>
@@ -1520,6 +1520,8 @@ function _onMcBLoad() {
     if (isLoaded) updateStatus();
     if (window._lastTokens) renderParallelView(window._lastTokens);
 }
+// 注音元件比這段程式先載入完時，上面的 onload 還找不到 _onMcBLoad，在這裡補
+if (window.mcbopomofo) _onMcBLoad();
 
 // 注音字串 → 點字（往返驗證，拒絕不合法的聲介韻調組合）
 function _zhBpmfToBraille(input) {
