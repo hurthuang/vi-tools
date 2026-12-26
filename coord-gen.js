@@ -1215,7 +1215,150 @@
   const strip = (arr, id) => arr.filter(o => !(o.tag && o.tag.startsWith(`cp:${id}:`)));
   const planeOf = o => { const m = /^cp:([^:]+):/.exec((o && o.tag) || ''); return m ? m[1] : null; };
 
-  const api = { toTex, parseMarks, splitProblems, toLines, autoRange, undefinedNames, answerText, withAuto, setup, outside, build, locate, strip, planeOf };
+  // ── 插入式子：選類型、填數字 → 標記的一行（0、1 自動省略） ──
+  //   fields：[代號, 名稱, 預設]；dom：可以限制 x 的範圍；pick：[代號, 名稱, [[值, 顯示]…]]
+  const HK = [['h', 'h（左右移，頂點 x）', '0'], ['k', 'k（上下移，頂點 y）', '0']], SHIFT = [['h', 'h（往右移）', '0'], ['k', 'k（往上移）', '0']], MID = [['h', '中心 x', '0'], ['k', '中心 y', '0']];
+  const TEMPLATES = [
+    { id: 'line', name: '直線 y=ax+b', dom: true, fields: [['a', 'a（斜率）', '1'], ['b', 'b（y 截距）', '0']] },
+    { id: 'vline', name: '直的線 x=c', fields: [['c', 'c', '1']] },
+    { id: 'quad', name: '拋物線 y=a(x-h)²+k', dom: true, fields: [['a', 'a（開口）', '1'], ...HK] },
+    { id: 'quadg', name: '拋物線 y=ax²+bx+c', dom: true, fields: [['a', 'a', '1'], ['b', 'b', '0'], ['c', 'c', '0']] },
+    { id: 'hquad', name: '左右開口的拋物線 (y-k)²=a(x-h)', fields: [['a', 'a（正的向右、負的向左）', '4'], ...HK.map(([i, , d]) => [i, i === 'h' ? 'h（頂點 x）' : 'k（頂點 y）', d])] },
+    { id: 'cubic', name: '三次函數 y=ax³+bx²+cx+d', dom: true, fields: [['a', 'a', '1'], ['b', 'b', '0'], ['c', 'c', '0'], ['d', 'd', '0']] },
+    { id: 'inv', name: '反比例 y=a/(x-h)+k', dom: true, fields: [['a', 'a', '1'], ...SHIFT] },
+    { id: 'abs', name: '絕對值 y=a|x-h|+k', dom: true, fields: [['a', 'a', '1'], ...HK] },
+    { id: 'sqrt', name: '根號 y=a√(x-h)+k', dom: true, fields: [['a', 'a', '1'], ...SHIFT] },
+    { id: 'exp', name: '指數 y=a·b^(x-h)+k', dom: true, fields: [['a', 'a', '1'], ['b', 'b（底數，可以寫 e）', '2'], ...SHIFT] },
+    { id: 'log', name: '對數 y=a·log_b(x-h)+k', dom: true, fields: [['a', 'a', '1'], ['b', 'b（底數，e 會寫成 ln）', '10'], ...SHIFT] },
+    { id: 'trig', name: '三角函數 y=a·sin(bx+c)+d', dom: true, pick: ['fn', '函數', [['sin', 'sin'], ['cos', 'cos'], ['tan', 'tan']]], fields: [['a', 'a（振幅）', '1'], ['b', 'b（x 的係數）', '1'], ['c', 'c（可以寫 π/2）', '0'], ['d', 'd（往上移）', '0']] },
+    { id: 'circle', name: '圓', fields: [['h', '圓心 x', '0'], ['k', '圓心 y', '0'], ['r', '半徑', '3']] },
+    { id: 'ellipse', name: '橢圓', fields: [...MID, ['a', '中心到左右端的距離', '3'], ['b', '中心到上下端的距離', '2']] },
+    { id: 'hyper', name: '雙曲線', pick: ['fn', '開口', [['h', '左右'], ['v', '上下']]], fields: [...MID, ['a', 'a（中心到頂點的距離）', '3'], ['b', 'b', '2']] },
+  ];
+  // v = { 代號: 文字, fn, lo, hi, loIn, hiIn（範圍的端點有沒有等號，沒給當有）, dash, eq（標式子） } → { text } 或 { error, field }
+  function fromTemplate(id, v = {}) {
+    const T = TEMPLATES.find(t => t.id === id), stop = (error, field) => { throw { error, field }; };
+    try {
+      if (!T) stop('沒有這個類型');
+      const S = {}, N = {}, read = (key, src, label) => {
+        const s = norm(src).replace(/\s+/g, ''), q = s && parseCoord(s);
+        if (!q) stop(s ? `「${label}」看不懂「${String(src).trim()}」，請寫數字（例：-2、1/2、√3、π/2）` : `「${label}」沒有填`, key);
+        return [s, val(q)];
+      };
+      for (const [k, label, dflt] of T.fields) {
+        const src = v[k] == null ? dflt : v[k];
+        if (k === 'b' && /^(exp|log)$/.test(id) && /^\s*[eｅ]\s*$/i.test(src)) { S[k] = 'e'; N[k] = Math.E; continue; }
+        [S[k], N[k]] = read(k, src, label);
+      }
+      const zero = k => Math.abs(N[k]) < 1e-12, one = k => S[k] === '1', isSum = s => /.[+-]/.test(s), par = s => isSum(s) ? '(' + s + ')' : s;
+      const need = (k, ok, msg) => { if (!ok) stop(`「${T.fields.find(f => f[0] === k)[1]}」${msg}`, k); };
+      const neg = s => isSum(s) ? '-(' + s + ')' : s[0] === '-' ? '+' + s.slice(1) : '-' + s;                // 減去 s
+      const plus = k => zero(k) ? '' : S[k][0] === '-' ? S[k] : '+' + S[k];
+      const sh = (x, k) => zero(k) ? x : x + neg(S[k]), sq = (x, k) => zero(k) ? x + '²' : '(' + sh(x, k) + ')²';
+      const times = (k, body) => one(k) ? body : S[k] === '-1' ? '-' + body : par(S[k]) + (/^\d/.test(body) ? '*' : '') + body;
+      // 好幾項加起來：[[代號, 式子]…]，0 的不寫
+      const poly = ts => { let r = ''; for (const [k, body] of ts) if (!zero(k)) { const t = body ? times(k, body) : S[k]; r += r && t[0] !== '-' ? '+' + t : t; } return r || '0'; };
+      const square = k => {                                                                                   // 半徑、半軸的平方
+        const q = parseNum(S[k]);
+        if (q) { const p = mul(q, q); return p.d === 1 ? String(p.n) : p.n + '/' + p.d; }
+        const w = N[k] ** 2;
+        for (let d = 1; d <= 100; d++) if (Math.abs(w * d - rd(w * d)) < 1e-9) return rd(w * d) + (d > 1 ? '/' + d : '');
+        return stop(`「${T.fields.find(f => f[0] === k)[1]}」請寫數字或一個根號（例：√5）`, k);
+      };
+      const over = (x, k) => { const w = square(k); return w === '1' ? x : /\//.test(w) ? x + '/(' + w + ')' : x + '/' + w; };
+      for (const k of ['a', 'b', 'r']) if (/^(circle|ellipse|hyper)$/.test(id) && k in N) need(k, N[k] > 0, '要大於 0');
+      if (!/^(line|circle|ellipse|hyper)$/.test(id) && 'a' in N) need('a', !zero('a'), '不能是 0');
+      if (/^(exp|log)$/.test(id)) need('b', N.b > 0 && Math.abs(N.b - 1) > 1e-12, '要大於 0、不能是 1');
+      if (id === 'trig') need('b', !zero('b'), '不能是 0');
+      const fn = T.pick && (T.pick[2].some(p => p[0] === v.fn) ? v.fn : T.pick[2][0][0]);
+      const base = () => /^(\d+(\.\d+)?|e)$/.test(S.b) ? S.b : '(' + S.b + ')';
+      let t = {
+        line: () => 'y=' + poly([['a', 'x'], ['b', '']]),
+        vline: () => 'x=' + S.c,
+        quad: () => 'y=' + times('a', sq('x', 'h')) + plus('k'),
+        quadg: () => 'y=' + poly([['a', 'x²'], ['b', 'x'], ['c', '']]),
+        hquad: () => sq('y', 'k') + '=' + times('a', zero('h') ? 'x' : '(' + sh('x', 'h') + ')'),
+        cubic: () => 'y=' + poly([['a', 'x³'], ['b', 'x²'], ['c', 'x'], ['d', '']]),
+        inv: () => 'y=' + par(S.a) + '/' + (zero('h') ? 'x' : '(' + sh('x', 'h') + ')') + plus('k'),
+        abs: () => 'y=' + times('a', '|' + sh('x', 'h') + '|') + plus('k'),
+        sqrt: () => 'y=' + times('a', '√' + (zero('h') ? 'x' : '(' + sh('x', 'h') + ')')) + plus('k'),
+        exp: () => 'y=' + times('a', base() + '^' + (zero('h') ? 'x' : '(' + sh('x', 'h') + ')')) + plus('k'),
+        log: () => { const f = S.b === 'e' ? 'ln' : S.b === '10' ? 'log' : 'log_' + base(); return 'y=' + times('a', zero('h') ? f + ' x' : f + '(' + sh('x', 'h') + ')') + plus('k'); },
+        trig: () => { const u = times('b', 'x') + plus('c'); return 'y=' + times('a', /^\d*x$/.test(u) ? fn + ' ' + u : fn + '(' + u + ')') + plus('d'); },
+        circle: () => sq('x', 'h') + '+' + sq('y', 'k') + '=' + square('r'),
+        ellipse: () => over(sq('x', 'h'), 'a') + '+' + over(sq('y', 'k'), 'b') + '=1',
+        hyper: () => fn === 'v' ? over(sq('y', 'k'), 'a') + '-' + over(sq('x', 'h'), 'b') + '=1' : over(sq('x', 'h'), 'a') + '-' + over(sq('y', 'k'), 'b') + '=1',
+      }[id]();
+      if (T.dom) {
+        const lo = String(v.lo || '').trim() ? read('lo', v.lo, 'x 從') : null, hi = String(v.hi || '').trim() ? read('hi', v.hi, 'x 到') : null;
+        if (lo && hi && lo[1] >= hi[1]) stop('「x 到」要比「x 從」大', 'hi');
+        const le = i => i === false ? '<' : '≤', ge = i => i === false ? '>' : '≥';
+        if (lo && hi) t += ` (${lo[0]}${le(v.loIn)}x${le(v.hiIn)}${hi[0]})`; else if (lo) t += ` (x${ge(v.loIn)}${lo[0]})`; else if (hi) t += ` (x${le(v.hiIn)}${hi[0]})`;
+      }
+      t = (v.dash ? '虛線 ' : '') + t + (v.eq ? ' 標式子' : '');
+      const r = parseMarks(t);
+      if (r.items.length !== 1 || r.bad.length) stop(r.why[0] || `組不出看得懂的式子：${t}`);
+      return { text: t };
+    } catch (e) { if (e && e.error) return e; throw e; }
+  }
+
+  // 標記的一行 → { id, v }（fromTemplate 的類型和值，改內容時填回欄位）；不是這些類型的寫法就 null
+  //   先照樣子拆，再用 fromTemplate 組回去比，組回來不是同一個式子就不算
+  const sameMark = line => {
+    const { items, bad } = parseMarks(line), it = items[0];
+    if (items.length !== 1 || bad.length || !it.eq) return null;
+    const eq = it.eq.replace(/\^\((\d+)\)/g, '^$1').replace(/_\(([\d.]+)\)/g, '_$1').replace(/(ln|log(?:_[\d.]+)?|sin|cos|tan|√)\((\d*x)\)/g, '$1$2').replace(/\*(?=[a-z(|√])/gi, ''), d = it.dom || {};
+    const end = e => e ? [rd(e.v * 1e9), e.closed] : 0;
+    return { it, eq, key: JSON.stringify([eq, end(d.lo), end(d.hi), !!it.dash, !!it.showEq]) };
+  };
+  const TPL_RE = (() => {
+    const N = '[\\d./√π又分之]', P = '\\([^()]*\\)', A = `([+-]?(?:${P}|${N}*))`, K = `([+-][\\d./√π又分之+-]*)?`;
+    const S = x => `${x}(?:([+-])(${N}+|${P}))?`, G = `(?:x|\\(${S('x')}\\))`, sq = x => `(?:${x}|\\(${S(x)}\\))²`, D = `(?:/(${N}+|${P}))?`;
+    const R = s => new RegExp('^' + s + '$'), BASE = `(\\d+(?:\\.\\d+)?|e|${P})`;
+    return {
+      line: [R(`y=(?:${A}x)?${K}`), R('y=()([^x]+)')], vline: [R('x=([^xy]+)')], quad: [R(`y=${A}${sq('x')}${K}`)], quadg: [R(`y=${A}x²(?:${A}x)?${K}`)], hquad: [R(`${sq('y')}=${A}${G}`)],
+      cubic: [R(`y=${A}x\\^3(?:${A}x²)?(?:${A}x)?${K}`)], inv: [R(`y=([+-]?${N}+|${P})/${G}${K}`)], abs: [R(`y=${A}\\|${S('x')}\\|${K}`)], sqrt: [R(`y=${A}√${G}${K}`)],
+      exp: [R(`y=([+-]?)${BASE}\\^${G}${K}`), R(`y=([+-]?(?:${P}|${N}+))\\*?${BASE}\\^${G}${K}`)], log: [R(`y=${A}(ln|log)(?:_([\\d.]+|${P}))?${G}${K}`)],
+      trig: [R(`y=${A}(sin|cos|tan)${A}x()${K}`), R(`y=${A}(sin|cos|tan)\\(${A}x${K}\\)${K}`)],
+      circle: [R(`${sq('x')}\\+${sq('y')}=(.+)`)], ellipse: [R(`${sq('x')}${D}\\+${sq('y')}${D}=1`)], hyper: [R(`${sq('x')}${D}-${sq('y')}${D}=1`), R(`${sq('y')}${D}-${sq('x')}${D}=1`)],
+    };
+  })();
+  function toTemplate(line) {
+    const src = sameMark(line);
+    if (!src) return null;
+    const bare = s => { const m = /^\(([^()]*)\)$/.exec(s || ''); return m ? m[1] : s || ''; };
+    const co = s => s == null ? '0' : /^[+-]?$/.test(s) ? (s === '-' ? '-1' : '1') : bare(s.replace(/^\+/, '')), k = s => (s || '0').replace(/^\+/, '');
+    const sh = (g, s) => !s ? '0' : g === '+' ? '-' + bare(s) : bare(s);
+    const root = s => {                                                      // 平方 → 半徑、半軸
+      const q = parseNum(bare(s) || '1'), d = q && Math.sqrt(q.d), n = q && Math.sqrt(q.n);
+      return !q || q.n <= 0 || !Number.isInteger(d) ? '' : (Number.isInteger(n) ? n : '√' + q.n) + (d > 1 ? '/' + d : '');
+    };
+    const read = {
+      line: m => ({ a: co(m[1] === '' && m[2] && !/x/.test(src.eq) ? null : m[1]), b: k(m[2]) }), vline: m => ({ c: m[1] }),
+      quad: m => ({ a: co(m[1]), h: sh(m[2], m[3]), k: k(m[4]) }), quadg: m => ({ a: co(m[1]), b: co(m[2]), c: k(m[3]) }), hquad: m => ({ k: sh(m[1], m[2]), a: co(m[3]), h: sh(m[4], m[5]) }),
+      cubic: m => ({ a: co(m[1]), b: co(m[2]), c: co(m[3]), d: k(m[4]) }), inv: m => ({ a: co(m[1]), h: sh(m[2], m[3]), k: k(m[4]) }), abs: m => ({ a: co(m[1]), h: sh(m[2], m[3]), k: k(m[4]) }), sqrt: m => ({ a: co(m[1]), h: sh(m[2], m[3]), k: k(m[4]) }),
+      exp: m => ({ a: co(m[1]), b: bare(m[2]), h: sh(m[3], m[4]), k: k(m[5]) }), log: m => ({ a: co(m[1]), b: m[2] === 'ln' ? 'e' : bare(m[3]) || '10', h: sh(m[4], m[5]), k: k(m[6]) }),
+      trig: m => ({ a: co(m[1]), fn: m[2], b: co(m[3]), c: k(m[4]), d: k(m[5]) }), circle: m => ({ h: sh(m[1], m[2]), k: sh(m[3], m[4]), r: root(m[5]) }),
+      ellipse: m => ({ h: sh(m[1], m[2]), a: root(m[3]), k: sh(m[4], m[5]), b: root(m[6]) }),
+      hyper: (m, i) => i ? { fn: 'v', k: sh(m[1], m[2]), a: root(m[3]), h: sh(m[4], m[5]), b: root(m[6]) } : { fn: 'h', h: sh(m[1], m[2]), a: root(m[3]), k: sh(m[4], m[5]), b: root(m[6]) },
+    };
+    const { it } = src, more = { lo: '', hi: '', loIn: true, hiIn: true, dash: !!it.dash, eq: !!it.showEq };
+    const dm = it.dom && / \((?:([^()<≤>≥]+)[<≤>≥])?x(?:[<≤>≥]([^()<≤>≥]+))?\)/.exec(it.src);
+    if (it.dom && !dm) return null;
+    if (dm) for (const s of [dm[1], dm[2]]) if (s) {
+      const q = val(parseCoord(s)), e = ['lo', 'hi'].find(e => it.dom[e] && !more[e] && Math.abs(it.dom[e].v - q) < 1e-9);
+      if (e) { more[e] = s; more[e + 'In'] = it.dom[e].closed; }
+    }
+    for (const T of TEMPLATES) for (const [i, re] of TPL_RE[T.id].entries()) {
+      const m = re.exec(src.eq);
+      if (!m) continue;
+      const v = { ...read[T.id](m, i), ...more }, back = fromTemplate(T.id, v), same = back.text && sameMark(back.text);
+      if (same && same.key === src.key) return { id: T.id, v };
+    }
+    return null;
+  }
+
+  const api = { TEMPLATES, fromTemplate, toTemplate, fnOf, toTex, parseMarks, splitProblems, toLines, autoRange, undefinedNames, answerText, withAuto, setup, outside, build, locate, strip, planeOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CoordGen = api;
 })(typeof window !== 'undefined' ? window : globalThis);

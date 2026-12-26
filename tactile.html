@@ -119,6 +119,12 @@
   #gdDlg, #cpDlg { width: min(580px, 94vw); }
   #cpHelp ul { margin: 4px 0 8px; padding-left: 20px; }
   #cpHelp li { margin: 2px 0; }
+  #cpIns .ins { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 6px 0; }
+  #cpIns .ins[hidden] { display: none; }
+  #cpIns .ins label { display: inline-block; margin: 0; }
+  #cpIns .ins input[type=text] { width: 72px; }
+  #cpInsOut { font-family: Consolas, "Courier New", monospace; }
+  #cpIns .ins input[aria-invalid=true] { outline: 2px solid #b00020; }
   #cpDlg details { margin: 8px 0; }
   #cpDlg .nl-range { margin: 4px 0; }
   #cpDlg .nl-range label { display: inline-block; margin: 0; }
@@ -478,6 +484,26 @@
     <textarea id="cpMarks" rows="6" spellcheck="false" aria-describedby="cpMarksHint"></textarea>
     <p id="cpCount" class="muted" role="status" style="margin:2px 0 0"></p>
     <p id="cpMarksHint" class="muted" style="margin:2px 0 4px">例：第一行 y=x²-2x-3，第二行 V(1,-4)，第三行 虛線 x=1。不填就是只有格子的坐標平面。Ctrl+Enter 送出。</p>
+    <details id="cpIns"><summary>插入或修改式子（選類型、填數字）</summary>
+      <div>
+        <div class="field" id="cpInsWhichRow"><label for="cpInsWhich">加入或修改</label><select id="cpInsWhich"></select></div>
+        <div class="field"><label for="cpInsType">類型</label><select id="cpInsType"></select></div>
+        <div id="cpInsFields" class="ins"></div>
+        <div id="cpInsDom" class="ins" role="group" aria-label="限制 x 的範圍，不限制就空白">
+          <span><label for="cpInsLo">x 從</label> <input id="cpInsLo" type="text" placeholder="不限制"></span>
+          <label class="chk"><input type="checkbox" id="cpInsLoIn" checked> 包含起點（實心）</label>
+          <span><label for="cpInsHi">x 到</label> <input id="cpInsHi" type="text" placeholder="不限制"></span>
+          <label class="chk"><input type="checkbox" id="cpInsHiIn" checked> 包含終點（實心）</label>
+        </div>
+        <div class="ins">
+          <label class="chk"><input type="checkbox" id="cpInsDash"> 畫虛線</label>
+          <label class="chk"><input type="checkbox" id="cpInsEq"> 標式子</label>
+        </div>
+        <p style="margin:6px 0">式子：<output id="cpInsOut" for="cpInsType" aria-live="off"></output></p>
+        <button type="button" id="cpInsAdd" aria-describedby="cpInsOut">加入標記</button>
+        <span id="cpInsMsg" role="status" class="muted"></span>
+      </div>
+    </details>
     <details id="cpHelp"><summary>所有寫法</summary>
       <ul>
         <li>點：A(2,3)、(2,3)；空心：○A(2,3)；坐標可以有負數、小數、分數、根號（F(√5,0)，√ 也可以打「根號」）</li>
@@ -3994,7 +4020,7 @@
   let cpMath = null, cpBusy = false;
   const cpNeedsMath = () => !cpMath && ($('#cpEqs').checked ? /=/ : /標(?:式子|算式|方程式)/).test($('#cpMarks').value);
   async function submitCoords() {
-    if (cpBusy) return;
+    if (cpBusy || !flushIns()) return;
     if (cpNeedsMath()) {
       cpBusy = true;
       $('#cpMsg').textContent = '載入數學點字…';
@@ -4034,8 +4060,8 @@
     $('#cpAnsBtn').hidden = mode === 'edit';
     $('#cpOk').textContent = mode === 'edit' ? '重畫' : '產生';
     $('#cpMarksLabel').textContent = mode === 'edit' ? '標記（一行一項）' : '標記（一行一項；好幾題時空一行隔開，一題一頁）';
-    $('#cpMsg').textContent = '';
-    for (const id of ['#cpHelp', '#cpRange', '#cpStyle', '#cpAuto']) $(id).open = false;
+    $('#cpMsg').textContent = ''; resetIns();
+    for (const id of ['#cpIns', '#cpHelp', '#cpRange', '#cpStyle', '#cpAuto']) $(id).open = false;
     if (mode === 'edit') { setCpFields(target); $('#cpMarks').value = CoordGen.toLines(target.marks); }
     else {
       loadCpOpts();
@@ -4043,7 +4069,7 @@
       $('#cpStart').value = nextQuestionNo();
       $('#cpForm').cpWhere.value = 'new';
     }
-    showCpCount(); showCpSums();
+    showCpCount(); showCpSums(); showInsLines(mode === 'edit');
     cpDlg.showModal();
     $('#cpMarks').focus(); $('#cpMarks').select();
   }
@@ -4185,9 +4211,109 @@
   $('#cpMarks').addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.ctrlKey && !e.isComposing) { e.preventDefault(); $('#cpForm').requestSubmit(); }
   });
-  $('#cpMarks').addEventListener('input', () => { showCpCount(); showCpSums(); });
+  $('#cpMarks').addEventListener('input', () => { $('#cpInsMsg').textContent = ''; showCpCount(); showCpSums(); showInsLines(); });
   for (const el of ['#cpXFrom', '#cpXTo', '#cpYFrom', '#cpYTo', '#cpStep', '#cpYStep']) $(el).addEventListener('input', () => { $('#cpAutoRange').checked = false; showCpSums(); });
   for (const el of ['#cpAutoRange', '#cpStyle', '#cpAuto']) $(el).addEventListener('change', showCpSums);
+  // 插入式子：選類型、填數字，組好的一行接到標記最後（coord-gen.js fromTemplate）
+  const insType = $('#cpInsType'), insKept = {};              // insKept：各類型填過的數字，換類型再換回來還在
+  for (const t of CoordGen.TEMPLATES) insType.add(new Option(t.name, t.id));
+  let insDirty = '';                                          // 還沒加入標記的：'num' 改過數字、'type' 只換過類型或勾選
+  const insInputs = () => [...document.querySelectorAll('#cpInsFields [data-k]')];
+  function showInsFields() {
+    const t = CoordGen.TEMPLATES.find(x => x.id === insType.value), box = $('#cpInsFields'), kept = insKept[t.id] = insKept[t.id] || {};
+    box.textContent = '';
+    const add = (k, label, el) => {
+      const s = document.createElement('span'), l = document.createElement('label');
+      el.id = 'cpIns_' + k; el.dataset.k = k; l.htmlFor = el.id; l.textContent = label;
+      s.append(l, ' ', el); box.append(s);
+      if (kept[k] != null) el.value = kept[k];
+    };
+    if (t.pick) { const sel = document.createElement('select'); for (const [val, name] of t.pick[2]) sel.add(new Option(name, val)); add(t.pick[0], t.pick[1], sel); }
+    for (const [k, label, d] of t.fields) { const i = document.createElement('input'); i.type = 'text'; i.value = d; add(k, label, i); }
+    $('#cpInsDom').hidden = !t.dom;
+    showIns();
+  }
+  function insResult() {
+    const v = { lo: $('#cpInsLo').value, hi: $('#cpInsHi').value, loIn: $('#cpInsLoIn').checked, hiIn: $('#cpInsHiIn').checked, dash: $('#cpInsDash').checked, eq: $('#cpInsEq').checked };
+    for (const el of insInputs()) v[el.dataset.k] = insKept[insType.value][el.dataset.k] = el.value;
+    return CoordGen.fromTemplate(insType.value, v);
+  }
+  const insField = k => k === 'lo' ? $('#cpInsLo') : k === 'hi' ? $('#cpInsHi') : insInputs().find(el => el.dataset.k === k);
+  function showIns() {
+    const r = insResult();
+    $('#cpInsOut').textContent = r.text || r.error;
+    $('#cpInsMsg').textContent = '';
+    for (const el of [...insInputs(), $('#cpInsLo'), $('#cpInsHi')]) el.removeAttribute('aria-invalid');
+    if (r.field && insField(r.field)) insField(r.field).setAttribute('aria-invalid', 'true');
+  }
+  function addIns() {
+    const r = insResult(), ta = $('#cpMarks');
+    if (r.error) { $('#cpInsMsg').textContent = r.error; const el = r.field && insField(r.field); if (el) { el.focus(); el.select && el.select(); } return false; }
+    insDirty = '';
+    const at = insAt();
+    if (at >= 0) { const L = ta.value.split('\n'); L[at] = insLine = r.text; ta.value = L.join('\n'); }
+    else ta.value += (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + r.text;
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    $('#cpInsMsg').textContent = (at >= 0 ? '已改成：' : '已加入：') + r.text;
+    return true;
+  }
+  // 按產生／重畫時，填好還沒加入（或改好還沒換掉）的式子一起帶進去（加入新的時，只換類型看看的，標記是空的才算）；填錯回 false，停在那一格
+  function flushIns() {
+    if (!$('#cpIns').open || !insDirty || (insDirty === 'type' && insAt() < 0 && $('#cpMarks').value.trim())) return true;
+    return addIns();
+  }
+  function insClearOpts() {                                     // 範圍、虛線是上一個式子的
+    $('#cpInsLo').value = $('#cpInsHi').value = ''; $('#cpInsLoIn').checked = $('#cpInsHiIn').checked = true; $('#cpInsDash').checked = false;
+  }
+  // 加入或修改：標記裡拆得回欄位的式子（CoordGen.toTemplate）都列出來，選了就填進欄位，改完換掉那一行
+  let insLine = null;                                         // 正在改的那一行（文字）；null 是加入新的
+  const insAt = () => insLine == null ? -1 : +$('#cpInsWhich').value;
+  function showInsLines(first) {                              // first：打開改內容，選第一條
+    const sel = $('#cpInsWhich'), L = $('#cpMarks').value.split('\n'), was = insLine, at = insAt();
+    const list = L.map((s, i) => ({ s, i, t: s.trim() && CoordGen.toTemplate(s) })).filter(x => x.t);
+    sel.textContent = '';
+    sel.add(new Option('加入新的式子', '-1'));
+    for (const x of list) sel.add(new Option('修改：' + x.s.trim(), x.i));
+    $('#cpInsWhichRow').hidden = !list.length;
+    const x = first ? list[0] : was == null ? null : list.find(x => x.i === at && x.s === was) || list.find(x => x.s === was) || list.find(x => x.i === at);
+    sel.value = x ? x.i : -1;
+    insLine = x ? x.s : null;
+    if (x ? x.s !== was : was != null) loadIns(x && x.t);
+    insBtn();
+  }
+  const insBtn = () => { $('#cpInsAdd').textContent = insLine == null ? '加入標記' : '換掉這一行'; };
+  function loadIns(t) {                                         // 式子的數字填進欄位；沒有就回預設
+    resetInsFields();
+    if (!t) return;
+    insType.value = t.id; insKept[t.id] = { ...t.v };
+    $('#cpInsLo').value = t.v.lo; $('#cpInsHi').value = t.v.hi; $('#cpInsLoIn').checked = t.v.loIn; $('#cpInsHiIn').checked = t.v.hiIn; $('#cpInsDash').checked = t.v.dash; $('#cpInsEq').checked = t.v.eq;
+    showInsFields();
+  }
+  $('#cpInsWhich').addEventListener('change', e => {
+    const i = +e.target.value;
+    insLine = i < 0 ? null : $('#cpMarks').value.split('\n')[i];
+    loadIns(i < 0 ? null : CoordGen.toTemplate(insLine)); insBtn();
+  });
+  // 重開對話框：上一次填的數字、「已加入」都清掉，免得看起來像這一次加的（類型留著）
+  function resetIns() { insLine = null; resetInsFields(); }
+  function resetInsFields() {
+    for (const k in insKept) delete insKept[k];
+    insClearOpts(); $('#cpInsEq').checked = false;
+    showInsFields(); insDirty = '';
+  }
+  insType.addEventListener('change', () => { insClearOpts(); showInsFields(); insDirty = 'type'; });
+  $('#cpIns').addEventListener('input', e => {
+    if (e.target === insType || e.target.id === 'cpInsWhich') return;
+    insDirty = e.target.type === 'checkbox' ? insDirty || 'type' : 'num';
+    showIns();
+  });
+  $('#cpIns').addEventListener('keydown', e => {               // 欄位裡按 Enter 是加入（換掉），不是產生
+    if (e.key !== 'Enter' || e.isComposing || !e.target.matches('input')) return;
+    e.preventDefault();
+    if (e.ctrlKey) $('#cpForm').requestSubmit(); else addIns();
+  });
+  $('#cpInsAdd').addEventListener('click', addIns);
+  showInsFields();
   cpDlg.addEventListener('cancel', e => { e.preventDefault(); closeCpDlg(); });
 
   // ── 統計圖：輸入項目與數值產生長條圖、折線圖、直方圖（barchart-gen.js；docs/notes/tactile-bar.md） ──

@@ -279,6 +279,50 @@ for (const [m, x, y] of [['y=log_2 3x', 1, Math.log2(3)], ['y=log_10 2x', 1, Mat
   ok('空格：' + m + ' → ' + v, r.items.length === 1 && !r.bad.length && Math.abs(v - y) < 1e-9);
 }
 eq('分開的標記不會接起來', pm('y=2 x=1 (0,3) y=x x²+y²=9 A(1,2)').items.length, 6);
+// ── 插入式子 ──
+{ const F = (id, v) => C.fromTemplate(id, v), P = { '1/2': 0.5, '-1/2': -0.5, '√3': Math.sqrt(3), '-√2': -Math.SQRT2, 'π/2': Math.PI / 2, '1+√2': 1 + Math.SQRT2, e: Math.E }, num = s => s in P ? P[s] : +s;
+  const fx = {
+    line: (x, a, b) => a * x + b, quad: (x, a, h, k) => a * (x - h) ** 2 + k, quadg: (x, a, b, c) => a * x * x + b * x + c, cubic: (x, a, b, c, d) => a * x ** 3 + b * x * x + c * x + d, inv: (x, a, h, k) => a / (x - h) + k,
+    abs: (x, a, h, k) => a * Math.abs(x - h) + k, sqrt: (x, a, h, k) => a * Math.sqrt(x - h) + k, exp: (x, a, b, h, k) => a * b ** (x - h) + k, log: (x, a, b, h, k) => a * Math.log(x - h) / Math.log(b) + k, trig: (x, a, b, c, d) => a * Math.sin(b * x + c) + d };
+  const any = ['0', '1', '-1', '2', '-3', '1/2', '-1/2', '√3', '-√2', 'π/2', '1+√2', '0.5'];
+  let seed = 7; const pick = a => a[(seed = (seed * 1103515245 + 12345) % 2147483648) % a.length];
+  let bad = [], count = 0;
+  for (const [id, f] of Object.entries(fx)) for (let j = 0; j < 150; j++) {
+    const T = C.TEMPLATES.find(t => t.id === id), v = {};
+    for (const [k] of T.fields) v[k] = pick(k === 'b' && /exp|log/.test(id) ? ['2', '10', 'e', '1/2', '0.5', '√3', '3'] : any);
+    if (v.a === '0' && id !== 'line' || id === 'trig' && v.b === '0') continue;
+    const r = F(id, v), it = r.text && pm(r.text).items[0]; count++;
+    if (!it) { bad.push(id + JSON.stringify(v) + r.error); continue; }
+    const g = it.type === 'hline' ? () => it.c.n / it.c.d : C.fnOf(it), a = T.fields.map(([k]) => num(v[k]));
+    for (const x of [-3.3, -0.7, 0.4, 1.9, 4.6]) { const w = f(x, ...a), y = g(x); if (Number.isFinite(w) ? !(Math.abs(w - y) < 1e-6 * Math.max(1, Math.abs(w))) : Number.isFinite(y)) { bad.push(`${r.text} x=${x}：${y}，應該 ${w}`); break; } }
+  }
+  ok(`插入式子：${count} 組數字算出來都對 ` + bad.slice(0, 6).join('；'), !bad.length && count > 900);
+  const t = (id, v) => { const r = F(id, v); return r.text || r.error; };
+  eq('插入式子：省略 0 和 1', [t('line'), t('line', { a: '0', b: '3' }), t('quad', { a: '-1', h: '-2', k: '3' }), t('quadg', { a: '2', b: '-1', c: '5' }), t('exp', { b: '1/2' }), t('exp', { a: '3', h: '1' }), t('log'), t('log', { b: 'e', h: '1' }), t('log', { b: '2' }), t('trig', { fn: 'cos', a: '2', b: '3', d: '1' }), t('trig')],
+    ['y=x', 'y=3', 'y=-(x+2)²+3', 'y=2x²-x+5', 'y=(1/2)^x', 'y=3*2^(x-1)', 'y=log x', 'y=ln(x-1)', 'y=log_2 x', 'y=2cos 3x+1', 'y=sin x']);
+  eq('插入式子：圓錐曲線', [t('circle'), t('circle', { h: '1', k: '-2', r: '√5' }), t('ellipse'), t('ellipse', { a: '3/2', b: '1' }), t('hyper'), t('hyper', { fn: 'v', h: '1' }), t('hquad'), t('hquad', { a: '-1', h: '2', k: '1' }), t('vline', { c: '-2' })],
+    ['x²+y²=9', '(x-1)²+(y+2)²=5', 'x²/9+y²/4=1', 'x²/(9/4)+y²=1', 'x²/9-y²/4=1', 'y²/9-(x-1)²/4=1', 'y²=4x', '(y-1)²=-(x-2)', 'x=-2']);
+  eq('插入式子：範圍、虛線、標式子', [t('quad', { lo: '0', hi: '3', hiIn: false }), t('trig', { lo: '0', hi: '2π' }), t('line', { lo: '√2', loIn: false }), t('line', { hi: '1', dash: true, eq: true }), t('circle', { lo: '1' })],
+    ['y=x² (0≤x<3)', 'y=sin x (0≤x≤2π)', 'y=x (x>√2)', '虛線 y=x (x≤1) 標式子', 'x²+y²=9']);
+  eq('插入式子：錯誤指出欄位', [F('quad', { a: '0' }), F('exp', { b: '1' }), F('log', { b: '-2' }), F('line', { a: '' }), F('line', { b: 'abc' }), F('line', { lo: '3', hi: '1' }), F('circle', { r: '0' })].map(r => !!r.error && r.field), ['a', 'b', 'b', 'a', 'b', 'hi', 'r']);
+  ok('插入式子：全部類型的預設值都行、標得出式子', C.TEMPLATES.every(T => { const r = F(T.id, { eq: true }); return r.text && C.toTex(pm(r.text).items[0].eq); }));
+}
+{ // 拆回欄位：各類型隨機數字組出來的式子都拆得回來、組回去是同一行
+  const any = ['0', '1', '-1', '2', '-3', '1/2', '-1/2', '√3', '-√2', 'π/2', '1+√2', '0.5', '12'], pos = ['1', '2', '3/2', '√5', '12'], bs = ['2', '10', '12', 'e', '1/2', '0.5', '√3'];
+  let seed = 11, count = 0; const bad = [], pick = a => a[(seed = (seed * 1103515245 + 12345) % 2147483648) % a.length];
+  for (const T of C.TEMPLATES) for (let j = 0; j < 120; j++) {
+    const v = { eq: pick([true, false]), dash: pick([true, false]), lo: pick(['', '0', '-π', '-1/2']), hi: pick(['', '3', '2π', '√3']), loIn: pick([true, false]), hiIn: pick([true, false]) };
+    for (const [k] of T.fields) v[k] = pick(/^(circle|ellipse|hyper)$/.test(T.id) && /[abr]/.test(k) ? pos : k === 'b' && /exp|log/.test(T.id) ? bs : any);
+    if (T.pick) v.fn = pick(T.pick[2])[0];
+    const a = C.fromTemplate(T.id, v); if (!a.text) continue;
+    const t = C.toTemplate(a.text), b = t && C.fromTemplate(t.id, t.v); count++;
+    if (!t || b.text !== a.text) bad.push(`${a.text} → ${t && t.id + ' ' + b.text}`);
+  }
+  ok(`拆回欄位：${count} 組，不對 ${bad.length}：` + bad.slice(0, 12).join('；'), !bad.length && count > 1400);
+  const g = s => { const t = C.toTemplate(s); return t && [t.id, ...C.TEMPLATES.find(T => T.id === t.id).fields.map(f => t.v[f[0]])].join(' '); };
+  eq('拆回欄位：老師自己打的寫法', ['y=3(x-5)²+2 標式子', 'y = x^2 - 2x - 3', 'y=log₂(x)', 'y=3·2^x', 'y=5', '$y=\\frac{1}{2}x+1$', '(x-1)²+(y+2)²=5', 'y=1/2x³'].map(g), ['quad 3 5 2', 'quadg 1 -2 -3', 'log 1 2 0 0', 'exp 3 2 0 0', 'line 0 5', 'line 1/2 1', 'circle 1 -2 √5', 'cubic 1/2 0 0 0']);
+  eq('拆不回欄位的', ['A(1,2)', 'A-B', 'y=x y=2', 'f(x)=2^x', 'x²+y²-2x=0', 'y=(x+1)/(x-1)', 'abc', '', 'y=x⁴'].map(g), Array(9).fill(null));
+}
 // ── 圖上標式子 ──
 for (const [src, tex] of [['y=2^x', 'y=2^{x}'], ['y=2^(x+1)-3', 'y=2^{x+1}-3'], ['y=1/2x²-2x+3', 'y=\\frac{1}{2}x^{2}-2x+3'], ['y=-1/2(x-1)²+4', 'y=-\\frac{1}{2}(x-1)^{2}+4'], ['x²/9+y²/4=1', '\\frac{x^{2}}{9}+\\frac{y^{2}}{4}=1'], ['(x-1)²/9-y²/4=1', '\\frac{(x-1)^{2}}{9}-\\frac{y^{2}}{4}=1'],
   ['y=(x+1)/(x-1)', 'y=\\frac{x+1}{x-1}'], ['y=1/(x-1)+2', 'y=\\frac{1}{x-1}+2'], ['y=(1/2)^x', 'y=(\\frac{1}{2})^{x}'], ['y=log_2 x', 'y=\\log_{2} x'], ['y=log₂(x-1)', 'y=\\log_{2} (x-1)'], ['y=√(x-1)', 'y=\\sqrt{x-1}'], ['y=2√x', 'y=2\\sqrt{x}'], ['y=|x-1|+2', 'y=|x-1|+2'],
