@@ -55,6 +55,39 @@ for (const dir of ['v', 'h']) for (const values of [false, true]) {
   const m = B.build({ id: 'a', area, items, sc, dir, fill: '3', grid: true, values, sign: true, unit: '人', cat: '班級', dx: 3, dy: -2 }, brl);
   eq(name + '：搬動', [m.origin[0] - r.origin[0], m.origin[1] - r.origin[1]], [3, -2]);
 }
+// 數值標籤底下的格線不切斷（頁面合成時才清掉，搬走標籤格線才補得回來）：格線的位置落在數值裡時，那裡要有格線
+{
+  const it = B.parseData('一班 8\n二班 13.5\n三班 18.5\n四班 24').items, s = B.scale(it, '5', '30');
+  const cases = { 直的: { dir: 'v' }, 橫的: { dir: 'h' }, 折線圖: { kind: 'line' } };
+  const h = B.parseData('0-10 9\n10-20 14\n20-30 19\n30-40 24').items, hc = B.classes(h);
+  if (!hc.error) cases.直方圖 = { kind: 'hist', cs: hc.cs, items: h };
+  eq('數值底下的格線：四種都有測', Object.keys(cases).length, 4);
+  for (const [name, o] of Object.entries(cases)) {
+    const r = B.build({ id: 'g', area, items: it, sc: s, fill: '3', grid: true, values: true, sign: true, ...o }, brl);
+    const grid = r.objs.filter(g => g.tag === 'bc:g:grid').map(g => g.pts), horiz = o.dir !== 'h', d = horiz ? 1 : 0;
+    let hits = 0, bad = 0;
+    for (const l of r.labels.filter(l => l.tag === 'bc:g:val')) {
+      const x1 = l.x + brl.brlWidth(l.brl) - 1, y1 = l.y + 4, mid = horiz ? Math.round((l.x + x1) / 2) : l.y + 2;
+      for (const p of new Set(grid.map(g => g[0][d]))) {
+        if (p < (horiz ? l.y : l.x) || p > (horiz ? y1 : x1)) continue;
+        hits++;
+        if (!grid.some(g => g[0][d] === p && g[0][1 - d] <= mid && g[1][1 - d] >= mid)) bad++;
+      }
+    }
+    ok(name + '：數值底下的格線沒有切斷', hits > 0 && bad === 0);
+  }
+}
+// 折線圖的數值：上方會壓到折線（低谷、兩端往上走）就放點的下方；太靠近橫軸時照舊放上方
+{
+  const side = src => {
+    const it = B.parseData(src).items, r = B.build({ id: 'v', area, items: it, sc: B.scale(it, '5', '30'), kind: 'line', grid: true, values: true, sign: true }, brl);
+    const dots = r.objs.filter(o => o.tag === 'bc:v:dot'), vals = r.labels.filter(l => l.tag === 'bc:v:val');
+    return vals.map((l, i) => l.y > dots[i].pts[1][1] ? '下' : l.y + 5 <= dots[i].pts[0][1] ? '上' : '壓').join('');
+  };
+  eq('低谷的數值放下方', side('一月 25\n二月 10\n三月 28\n四月 12\n五月 26'), '上下上下上');
+  eq('高峰、平的放上方，兩端往上走的放下方', side('一月 10\n二月 25\n三月 10\n四月 10'), '下上下上');
+  eq('低谷太靠近橫軸', side('一月 25\n二月 0\n三月 28'), '上上上');
+}
 // 折線圖
 {
   const it = B.parseData('一月 12\n二月 15\n三月 9\n四月 20\n五月 18').items;

@@ -1,6 +1,6 @@
 // 統計圖觸圖（長條圖、折線圖、直方圖）：項目與數值 → 觸圖製作的物件（pg.objs）與點字標籤
 //   座標單位是點（Tiger 20 dpi，一點 1.27 mm）。刻度數字用 numline-gen.js（Nemeth 下位數字）；項目名稱用觸圖製作的標籤點字
-//   直的（長條往上）或橫的（長條往右）；長條是有填色的矩形；格線是灰線（level 3），在長條、標籤的地方斷開
+//   直的（長條往上）或橫的（長條往右）；長條是有填色的矩形；格線是灰線（level 3），在長條、點的地方斷開；標籤底下不切，頁面合成時照標籤現在的位置清掉（搬走標籤格線才會補回來）
 //   物件、標籤帶 tag「bc:<id>:<part>」（axis:x、axis:y 軸，axis:y 的起點是原點、grid 格線、tick 刻度、num 刻度數字、bar 長條、cat 項目名稱、val 數值、unit 單位、name 項目軸名稱、line 折線、dot 折線的點、brk 省略記號）
 // 瀏覽器：window.BarGen（要先載入 numline-gen.js）；node：module.exports
 (function (root) {
@@ -111,10 +111,10 @@
       const gl = area.x + ML + dx, gt = area.y + MT + dy, gb = gt + rd(PH), gr = gl + sc.n * tickPx;
       const bt = Math.max(5, Math.min(24, rd(slot * 0.5)));
       const bars = items.map((it, i) => { const cy = rd(gt + slot * (i + 0.5)); return { cy, y0: cy - (bt >> 1), y1: cy - (bt >> 1) + bt, end: gl + rd(it.v / sc.step * tickPx) }; });
-      // 格線（直的灰線）：長條、數值標籤的地方斷開
+      // 格線（直的灰線）：長條的地方斷開
       if (opts.grid !== false) for (let k = 1; k <= sc.n; k++) {
         const x = gl + k * tickPx;
-        const cuts = bars.filter(b => b.end >= x - 1 || (opts.values && x <= b.end + GAP + 1 + valW[bars.indexOf(b)] + 2)).map(b => [b.y0 - 1, b.y1 + 1]);
+        const cuts = bars.filter(b => b.end >= x - 1).map(b => [b.y0 - 1, b.y1 + 1]);
         for (const [a, b] of cutLine(gt, gb, cuts)) line([x, a], [x, b], 1, 'grid', GRID_LEVEL);
       }
       line([gl, gb], [gl, gt], AXIS_THICK, 'axis:y');
@@ -146,7 +146,7 @@
     const bars = items.map((it, i) => { const cx = rd(gl + slot * (i + 0.5)); return { cx, x0: cx - (bw >> 1), x1: cx - (bw >> 1) + bw, top: gb - rd(it.v / sc.step * tickPx) }; });
     if (opts.grid !== false) for (let k = 1; k <= sc.n; k++) {
       const y = gb - k * tickPx;
-      const cuts = bars.filter((b, i) => b.top <= y + 1 || (opts.values && y >= b.top - GAP - bh - 2)).map(b => [b.x0 - 1, b.x1 + 1]);
+      const cuts = bars.filter(b => b.top <= y + 1).map(b => [b.x0 - 1, b.x1 + 1]);
       for (const [a, b] of cutLine(gl, gr, cuts)) line([a, y], [b, y], 1, 'grid', GRID_LEVEL);
     }
     line([gl, gb], [gl, gt], AXIS_THICK, 'axis:y');
@@ -231,19 +231,30 @@
     const { gl, gb } = ax, gr = gl + rd(slot * n);
     ax.gr = gr;
     const pts = items.map((it, i) => [rd(gl + slot * (i + 0.5)), ax.Y(it.v)]);
-    hGrid(ax, opts, line, y => pts.flatMap(([px, py], i) => {
-      const half = Math.max(DOT_R, opts.values ? valW[i] / 2 : 0) + 1;
-      return Math.abs(py - y) <= DOT_R + 1 || (opts.values && y >= py - DOT_R - GAP - bh - 1 && y < py) ? [[px - half, px + half]] : [];
-    }));
+    hGrid(ax, opts, line, y => pts.filter(p => Math.abs(p[1] - y) <= DOT_R + 1).map(([px]) => [px - DOT_R - 1, px + DOT_R + 1]));
     drawValueAxis(ax, opts, brl, line, label, objs, tag);
     line([gl, gb], [gr, gb], AXIS_THICK, 'axis:x');
     for (let i = 0; i + 1 < n; i++) line(pts[i], pts[i + 1], LINE_THICK, 'line');
+    // 數值放在點的上方；會壓到折線（低谷、兩端往上走）而下方不會時放下方（下方要離橫軸 2 點以上）
+    const hitsLine = (i, x0, y0) => [i - 1, i + 1].some(j => {
+      if (!pts[j]) return false;
+      const [p, q] = [pts[i], pts[j]], n = Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1]));
+      for (let k = 0; k <= n; k++) {
+        const x = p[0] + (q[0] - p[0]) * k / n, y = p[1] + (q[1] - p[1]) * k / n;
+        if (x >= x0 - 2 && x <= x0 + valW[i] + 1 && y >= y0 - 2 && y <= y0 + bh + 1) return true;
+      }
+      return false;
+    });
+    const valY = (x, y, i) => {
+      const x0 = rd(x - valW[i] / 2), up = y - DOT_R - GAP - bh, down = y + DOT_R + GAP + 1;
+      return hitsLine(i, x0, up) && down + bh + 2 <= gb && !hitsLine(i, x0, down) ? down : up;
+    };
     pts.forEach(([x, y], i) => {
       objs.push({ type: 'ellipse', pts: [[x - DOT_R, y - DOT_R], [x + DOT_R, y + DOT_R]], thick: 1, dash: false, fill: 7, tag: tag('dot') });
       line([x, gb], [x, gb + TICK], 1, 'tick');
       const row = rows === 2 ? i % 2 : 0;
       label(items[i].name, catB[i], x - catW[i] / 2, gb + TICK + GAP + row * (bh + 2), 'cat');
-      if (opts.values) label(String(items[i].v), valB[i], x - valW[i] / 2, y - DOT_R - GAP - bh, 'val');
+      if (opts.values) label(String(items[i].v), valB[i], x - valW[i] / 2, valY(x, y, i), 'val');
     });
     if (catNameB) label(opts.cat, catNameB, gr + GAP + 1, gb - bh / 2, 'name');
     return { objs, labels, origin: [gl, gb] };
@@ -268,7 +279,7 @@
     const X = v => rd(gl + brkX + (v - L) / (R - L) * (gr - gl - brkX));
     if ((gr - gl - brkX) / ((R - L) / Math.min(...cs.map(c => c.hi - c.lo))) < MIN_TICK) return { error: '組太多了，放不下' };
     const boxes = cs.map(c => ({ x0: X(c.lo), x1: X(c.hi), top: ax.Y(c.f), f: c.f }));
-    hGrid(ax, opts, line, y => boxes.filter((b, i) => b.top <= y + 1 || (opts.values && y >= b.top - GAP - bh - 2)).map(b => [b.x0 - 1, b.x1 + 1]));
+    hGrid(ax, opts, line, y => boxes.filter(b => b.top <= y + 1).map(b => [b.x0 - 1, b.x1 + 1]));
     drawValueAxis(ax, opts, brl, line, label, objs, tag);
     if (brkX) {
       line([gl, gb], [gl + 2, gb], AXIS_THICK, 'axis:x');

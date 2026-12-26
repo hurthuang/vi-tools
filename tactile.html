@@ -2015,13 +2015,25 @@
 
   // ── 合成與匯出 ───────────────────────────────────────
   function compose(pg) {
-    const fm = new Uint8Array(W * H), out = withObjs(pg, fm);
+    const fm = new Uint8Array(W * H), out = withObjs(pg, fm), cut = new Uint8Array(W * H);
     const clearFill = (x0, y0, w, h) => {
+      for (let y = Math.max(0, y0 - 2); y < Math.min(H, y0 + h + 2); y++) for (let x = Math.max(0, x0 - 2); x < Math.min(W, x0 + w + 2); x++) cut[y * W + x] = 1;
       for (let y = y0 - 2; y < y0 + h + 2; y++) for (let x = x0 - 2; x < x0 + w + 2; x++)
         if (x >= 0 && y >= 0 && x < W && y < H && ((out[y * W + x] > 0 && out[y * W + x] < LINE) || (pg.fillMask && pg.fillMask[y * W + x]) || fm[y * W + x])) out[y * W + x] = 0;
     };
     if (pg.titleBrl) { clearFill(TITLE_X, TITLE_Y, brlWidth(pg.titleBrl), BRL_HEIGHT); stampBraille(out, pg.titleBrl, TITLE_X, TITLE_Y, BRL, W, H); }
     for (const lb of pg.labels) { clearFill(lb.x, lb.y, brlWidth(lb.brl), BRL_HEIGHT); stampBraille(out, lb.brl, lb.x, lb.y, BRL, W, H); }
+    // 統計圖的格線：數值標籤旁邊剩下不到 5 點的一小段拿掉（摸起來像雜點）
+    for (const o of objsOf(pg)) {
+      if (!/^bc:[^:]+:grid$/.test(o.tag || '')) continue;
+      const [[x0, y0], [x1, y1]] = o.pts, n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), at = i => (y0 + Math.sign(y1 - y0) * i) * W + x0 + Math.sign(x1 - x0) * i;
+      for (let i = 0; i <= n; i++) {
+        if (cut[at(i)]) continue;
+        let j = i; while (j < n && !cut[at(j + 1)]) j++;
+        if (j - i < 4 && (i > 0 || j < n)) for (let k = i; k <= j; k++) if (out[at(k)] === o.level) out[at(k)] = 0;
+        i = j;
+      }
+    }
     return out;
   }
 
