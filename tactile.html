@@ -539,6 +539,7 @@
     <details id="cpRange"><summary id="cpRangeSum">範圍：自動</summary>
     <div>
     <label class="chk"><input type="checkbox" id="cpAutoRange" checked> 自動（照標記決定，每題各自算；改下面的數字就變成手動）</label>
+    <label class="chk" id="cpFreeRow"><input type="checkbox" id="cpFree"> x、y 每格可以不同（圖太窄或太扁時用；斜率、曲線的形狀會跟著變）</label>
     <div class="nl-range">
       <label for="cpXFrom">x 從</label> <input id="cpXFrom" type="text" value="-5">
       <label for="cpXTo">到</label> <input id="cpXTo" type="text" value="5">
@@ -566,6 +567,7 @@
     <details id="cpAuto"><summary id="cpAutoSum">自動標出：沒有</summary>
     <div>
     <fieldset class="row"><legend>自動標出</legend>
+      <label><input type="checkbox" id="cpCross"> 交點</label>
       <label><input type="checkbox" id="cpVertex"> 頂點</label>
       <label><input type="checkbox" id="cpCenter"> 中心、圓心</label>
       <label><input type="checkbox" id="cpFocus"> 焦點</label>
@@ -4128,14 +4130,14 @@
   nlDlg.addEventListener('cancel', e => { e.preventDefault(); closeNlDlg(); });
 
   // ── 坐標平面：輸入範圍與標記產生坐標平面（coord-gen.js；docs/notes/tactile-coord.md） ──
-  //   pg.coords = [{ id, xFrom, xTo, yFrom, yTo, step, yStep, autoRange, marks, every, ptLabel, vertex, center, focus, directrix, asym, grid, sign, ans }]（範圍、marks 是輸入的文字；舊檔沒有 yStep、ptLabel 和自動標出的 vertex～asym）
+  //   pg.coords = [{ id, xFrom, xTo, yFrom, yTo, step, yStep, autoRange, freeStep, marks, every, ptLabel, cross, vertex, center, focus, directrix, asym, grid, sign, ans }]（範圍、marks 是輸入的文字；舊檔沒有 yStep、ptLabel 和自動標出的 vertex～asym）
   //   物件、標籤帶 tag「cp:<id>:…」；x 軸箭頭（axis:xr）刪掉了就不算；改內容照原來的位置重畫（搬過的也照搬過的位置）
   const cpDlg = $('#cpDlg');
   const CP_KEY = 'tactile-coord-opts';
   const cpsOf = pg => pg.coords || (pg.coords = []);
   const liveCps = pg => cpsOf(pg).filter(c => objsOf(pg).some(o => o.tag === `cp:${c.id}:axis:xr`));
   const cpCfg = c => CoordGen.setup(c.xFrom, c.xTo, c.yFrom, c.yTo, c.step, c.yStep);
-  const CP_AUTO = [['vertex', '#cpVertex'], ['center', '#cpCenter'], ['focus', '#cpFocus'], ['directrix', '#cpDirectrix'], ['asym', '#cpAsym']];
+  const CP_AUTO = [['cross', '#cpCross'], ['vertex', '#cpVertex'], ['center', '#cpCenter'], ['focus', '#cpFocus'], ['directrix', '#cpDirectrix'], ['asym', '#cpAsym']];
   const cpAnswer = c => {
     if (!c.marks.trim()) return '';
     const { items } = CoordGen.parseMarks(c.marks), cfg = cpCfg(c);
@@ -4149,6 +4151,8 @@
       if (o[k] != null) $(el).value = o[k];
     $('#cpYStep').value = o.yStep || '';
     $('#cpAutoRange').checked = !!o.autoRange;   // 以前做的沒有記，照當時的範圍（手動）
+    // 以前做的沒有記：自動範圍、兩軸每格不同（x 不是用 π）就是可以不同
+    $('#cpFree').checked = typeof o.freeStep === 'boolean' ? o.freeStep : !!(o.autoRange && o.yStep && o.yStep !== o.step && !/π|pi/i.test(o.step));
     $('#cpPtLabel').value = o.ptLabel === 'coord' ? 'coord' : 'name';
     for (const [k, el] of CP_AUTO) $(el).checked = !!o[k];
     if (o.every != null) $('#cpEvery').value = String(o.every);
@@ -4161,7 +4165,7 @@
     const ev = $('#cpEvery').value;
     return {
       xFrom: $('#cpXFrom').value.trim(), xTo: $('#cpXTo').value.trim(), yFrom: $('#cpYFrom').value.trim(), yTo: $('#cpYTo').value.trim(),
-      autoRange: $('#cpAutoRange').checked, step: $('#cpStep').value.trim(), yStep: $('#cpYStep').value.trim(), every: /^\d+$/.test(ev) ? +ev : ev,
+      autoRange: $('#cpAutoRange').checked, freeStep: $('#cpFree').checked, step: $('#cpStep').value.trim(), yStep: $('#cpYStep').value.trim(), every: /^\d+$/.test(ev) ? +ev : ev,
       ptLabel: $('#cpPtLabel').value, ...Object.fromEntries(CP_AUTO.map(([k, el]) => [k, $(el).checked])),
       grid: $('#cpGrid').checked, ends: $('#cpEnds').checked, eqs: $('#cpEqs').checked, sign: $('#cpSign').checked, ans: $('#cpAns').checked,
     };
@@ -4190,8 +4194,8 @@
   // 一題的文字 → { items } 或 { error }
   //   f 是對話框的欄位；自動範圍時照這一題的標記決定（算出來的範圍一樣存進 pg.coords，另記 autoRange）
   function cpProblem(line, f) {
-    const meta = { ...Object.fromEntries(['xFrom', 'xTo', 'yFrom', 'yTo', 'step', 'yStep', 'autoRange', 'every', 'ptLabel', 'grid', 'ends', 'eqs', 'sign', ...CP_AUTO.map(([k]) => k)].map(k => [k, f[k]])) };
-    if (f.autoRange) Object.assign(meta, CoordGen.autoRange(CoordGen.parseMarks(line).items, f));
+    const meta = { ...Object.fromEntries(['xFrom', 'xTo', 'yFrom', 'yTo', 'step', 'yStep', 'autoRange', 'freeStep', 'every', 'ptLabel', 'grid', 'ends', 'eqs', 'sign', ...CP_AUTO.map(([k]) => k)].map(k => [k, f[k]])) };
+    if (f.autoRange) Object.assign(meta, CoordGen.autoRange(CoordGen.parseMarks(line).items, { ...f, area: AREA }));
     const cfg = CoordGen.setup(meta.xFrom, meta.xTo, meta.yFrom, meta.yTo, meta.step, meta.yStep);
     if (cfg.error) return { error: cfg.error, range: true };
     return { cfg, meta, ...cpParse(line, cfg) };
@@ -4223,7 +4227,7 @@
     if (mode === 'edit') { setCpFields(target); $('#cpMarks').value = CoordGen.toLines(target.marks); }
     else {
       loadCpOpts();
-      $('#cpAutoRange').checked = true;
+      $('#cpAutoRange').checked = true; $('#cpFree').checked = false;
       $('#cpStart').value = nextQuestionNo();
       $('#cpForm').cpWhere.value = 'new';
     }
@@ -4243,8 +4247,9 @@
     $('#cpAutoSum').textContent = '自動標出：' + (autos.join('、') || '沒有');
     // 自動範圍：欄位填上算出來的（好幾題時是第一題的），要改時從這裡改起
     const f = cpFields(), probs = CoordGen.splitProblems($('#cpMarks').value);
+    $('#cpFreeRow').hidden = !f.autoRange;       // 手動時直接填 y 每格
     if (f.autoRange) {
-      const a = CoordGen.autoRange(CoordGen.parseMarks(probs[0] || '').items, f);
+      const a = CoordGen.autoRange(CoordGen.parseMarks(probs[0] || '').items, { ...f, area: AREA });
       for (const [k, el] of [['xFrom', '#cpXFrom'], ['xTo', '#cpXTo'], ['yFrom', '#cpYFrom'], ['yTo', '#cpYTo'], ['step', '#cpStep'], ['yStep', '#cpYStep']]) $(el).value = f[k] = a[k];
     }
     const txt = `x ${f.xFrom}～${f.xTo}、y ${f.yFrom}～${f.yTo}、` + (f.yStep && f.yStep !== f.step ? `x 每格 ${f.step}、y 每格 ${f.yStep}` : `每格 ${f.step}`);
@@ -4365,7 +4370,7 @@
   $('#cpForm').addEventListener('submit', e => { e.preventDefault(); submitCoords(); });
   $('#cpMarks').addEventListener('input', () => { $('#cpInsMsg').textContent = ''; showCpCount(); showCpSums(); showInsLines(); });
   for (const el of ['#cpXFrom', '#cpXTo', '#cpYFrom', '#cpYTo', '#cpStep', '#cpYStep']) $(el).addEventListener('input', () => { $('#cpAutoRange').checked = false; showCpSums(); });
-  for (const el of ['#cpAutoRange', '#cpStyle', '#cpAuto']) $(el).addEventListener('change', showCpSums);
+  for (const el of ['#cpAutoRange', '#cpFree', '#cpStyle', '#cpAuto']) $(el).addEventListener('change', showCpSums);
   // 插入式子：選類型、填數字，組好的一行接到標記最後（coord-gen.js fromTemplate）
   const insType = $('#cpInsType'), insKept = {};              // insKept：各類型填過的數字，換類型再換回來還在
   for (const t of CoordGen.TEMPLATES) insType.add(new Option(t.name, t.id));

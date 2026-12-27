@@ -202,7 +202,17 @@ eq('LaTeX、已經分行的不動', [C.toLines(String.raw`\frac12 x=y A(1,1)`), 
 // ── 自動範圍 ──
 const ar = (m, o) => { const a = C.autoRange(pm(m).items, o); return `${a.xFrom}~${a.xTo} ${a.yFrom}~${a.yTo} ${a.step}${a.yStep && '/' + a.yStep}`; };
 eq('自動範圍：預設', [ar(''), ar('A(1,2) B(-3,4)'), ar('y=x²-2x-3 V(1,-4)'), ar('x²/16+y²/9=1'), ar('y²=4x')], Array(5).fill('-5~5 -5~5 1'));
-eq('自動範圍：放大', [ar('A(8,3)'), ar('A(5,5)'), ar('y=x²-8x'), ar('y=x²-100'), ar('A(20,30)')], ['-5~9 -5~5 1', '-5~6 -5~6 1', '-2~10 -18~2 2', '-12~12 -110~10 2/10', '-5~25 -5~35 5']);
+eq('自動範圍：放大', [ar('A(8,3)'), ar('A(5,5)'), ar('y=x²-8x'), ar('y=x²-100'), ar('A(20,30)')], ['-5~9 -7~7 1', '-5~6 -5~6 1', '-6~14 -18~2 2', '-60~60 -110~10 10', '-6~26 -2~32 2']);
+eq('自動範圍：不補格子', [ar('A(8,3)', { noPad: true }), ar('y=x²-100', { noPad: true })], ['-5~9 -5~5 1', '-20~20 -110~10 10']);
+eq('自動範圍：短的方向補格子（2026-12-27 使用者回報左右窄）', [ar('y=1/10x²-2x-3 y=2x+1', { cross: true, noPad: true }), ar('y=1/10x²-2x-3 y=2x+1', { cross: true })], ['-10~50 -20~90 10', '-30~70 -20~90 10']);
+// 補了格子不會讓格子變小
+{ const unit = (m, o) => { const items = pm(m).items, a = C.autoRange(items, { area, cross: true, ...o }), c = C.setup(a.xFrom, a.xTo, a.yFrom, a.yTo, a.step, a.yStep); return C.build({ id: 'u', area, cfg: c, items, every: 'one' }, brl).unit; };
+  for (const m of ['', 'A(8,3)', 'A(15,3)', 'A(-14,0)', 'A(100,0)', 'A(1500,2)', 'A(3,15)', 'y=x²-100', 'y=x²-8x', 'y=1/100x+5', 'x²/64+y²/4=1', 'y=x³-12x', 'y=2^(x-10)', 'y=√(x-6)', 'y=1/10x²-2x-3 y=2x+1', 'y=x²-2x-3 y=2x+1', 'y=50x+100', 'x=200 y=3', 'y²=4x x=9'])
+    { const [u, v] = [unit(m), unit(m, { noPad: true })]; ok(`補格子不變小 ${m}：${v} → ${u}`, u >= v); } }
+eq('自動範圍：可以不同', [ar('y=x²-100', { freeStep: true }), ar('y=x³-12x', { freeStep: true }), ar('y=2^(x-10)', { freeStep: true }), ar('A(8,3)', { freeStep: true })], ['-12~12 -110~10 2/10', '-5~5 -20~20 1/5', '-2~12 -5~5 2/1', '-5~9 -5~5 1']);
+eq('自動範圍：有交點也一樣（2026-12-27 使用者回報比例變了）', [ar('y=x²-2x-3 y=2x+1', { cross: true }), ar('y=x²-2x-3 y=2x+1', { cross: true, freeStep: true })], ['-8~9 -5~12 1', '-5~6 -6~12 1/2']);
+{ const thin = (m, o = {}) => { const items = pm(m).items, a = C.autoRange(items, o), c = C.setup(a.xFrom, a.xTo, a.yFrom, a.yTo, a.step, a.yStep); return C.build({ id: 't', area, cfg: c, items, every: 'one', autoRange: true, ...o }, brl).notes.filter(n => /圖太/.test(n)).map(n => n[2]).join(); };
+  eq('圖太窄、太扁的提醒', [thin('y=x²-100'), thin('y=x²-100', { freeStep: true }), thin('A(100,0)'), thin('y=x²'), thin('y=sin x')], ['窄', '', '扁', '', '']); }
 eq('自動範圍：圓每格一樣', C.autoRange(pm('x²+y²=400 A(1,60)').items).yStep, '');
 { const R2 = ['', 'y=x²', 'y=100x²', 'y=1/100x²', 'y=x²-20x+100', 'y=-2(x-30)²+7', 'x²/64+y²/4=1', 'x²/9-y²/16=1', 'y²/4-(x-1)²/8=1', '(y-1)²=8(x+2)', 'y=2x+1', 'y=50x+100', 'y=1/100x+5', 'x=-2', 'x=200 y=3', '2x+3y=600', 'A(1000,-3) B(-20,√5) A-B', 'x²+y²=10000', 'x²/10000-y²=1', 'y=x²-12 F(√5,0)'];
   for (const m of R2) for (const o of [{}, { vertex: true, center: true, focus: true, directrix: true, asym: true }]) {
@@ -261,7 +271,7 @@ eq('範圍外', C.outside(pm('y=2^x+9 y=x² (x>7) y=√(x-8) y=x').items, cfg), 
   eq('π 的答案', C.answerText(pm(String.raw`A(\frac{\pi}{2},1) B(-2π,0)`).items), 'A（2分之π，1）、B（負2π，0）');
   ok('混用的錯誤', C.setup('-5', '5', '-2', '2', 'π/2').error && !C.setup('0', '2π', '-2', '2', 'π/2').error); }
 eq('自動範圍：函數', ['y=2^x', 'y=log_2 x', 'y=√(x-6)', 'y=1/x', 'y=1/(x-6)+8', 'y=x³-12x', 'y=|x-7|', 'y=2^(x-10)', 'y=x² (0≤x≤3)', 'y=2x+1 (0≤x≤10)', 'y=sin πx'].map(m => ar(m)),
-  ['-5~5 -5~5 1', '-5~5 -5~5 1', '-5~10 -5~5 1', '-5~5 -5~5 1', '-5~10 -5~9 1', '-5~5 -20~20 1/5', '-5~8 -5~8 1', '-2~12 -5~5 2/1', '-5~5 -5~10 1', '-2~12 -2~22 2', '-5~5 -5~5 1']);
+  ['-5~5 -5~5 1', '-5~5 -5~5 1', '-5~10 -7~7 1', '-5~5 -5~5 1', '-5~10 -5~9 1', '-18~18 -18~18 2', '-5~8 -5~8 1', '-5~12 -8~8 1', '-7~7 -5~10 1', '-6~16 -2~22 2', '-5~5 -5~5 1']);
 eq('自動範圍：三角函數', ['y=sin x', 'y=3cos 2x', 'y=sin(x/2)', 'y=tan x', 'y=sin x (0≤x≤2π)', 'y=2sin 3x+1', 'y=x (0≤x≤π)'].map(m => ar(m)),
   ['-2π~2π -2~2 π/2/1', '-π~π -4~4 π/4/1', '-4π~4π -2~2 π/1', '-2π~2π -4~4 π/2/1', '-π/2~5π/2 -2~2 π/2/1', '-2π/3~2π/3 -2~4 π/6/1', '-π/2~3π/2 -2~4 π/2/1']);
 for (const m of ['y=2^x', 'y=100*2^x', 'y=2^(x-10)', 'y=log x', 'y=ln(x-50)', 'y=1/(x-1/3)²', 'y=1/x', 'xy=1000', 'y=x³-300x', 'y=√(100-x²)', 'y=sin x', 'y=sin 50x', 'y=sin(x/100)', 'y=tan 2x', 'y=sec x', 'y=x sin x', 'y=1000sin x', 'y=sin πx/1'.replace('/1', ''), 'y=e^(-x²)', 'y=x² (100≤x≤200)', 'y=2^x (x≤-3)', 'y=sin x (0≤x≤20π)', 'y=1/x (0<x<3)', 'y=x (x<0) y=sin x (0≤x≤π) y=2 (x>π)', 'y=arctan x', 'y=sin(1/x)', 'y=sin x A(100,2)', 'y=x²-3 (x>π/3)']) {
@@ -353,6 +363,45 @@ for (const [src, tex] of [['y=2^x', 'y=2^{x}'], ['y=2^(x+1)-3', 'y=2^{x+1}-3'], 
   for (const m of ['y=log_2 x y=√(x-1)', 'y=x² y=x²+1', 'y=2^x y=3^x', 'y=sin x y=cos x']) ok('兩條線很近也都標得到 ' + m, !B(m, { eqs: true }).lost);
   eq('式子的文字留空格', [eqs('y=2 sin 3x 標式子'), eqs('y=log_2 3x 標式子')].map(a => a[a.length - 1].text), ['y=2sin 3x', 'y=log_2 3x']);
   ok('轉不出點字時提醒', C.build({ id: 'l', area, cfg, items: pm('y=2^x 標式子').items, every: 'one' }, brl).notes.some(n => /轉不出點字/.test(n))); }
+
+// ── 交點（2026-12-27） ──
+{ const W = [-20, 20, -20, 20], X = (m, w = W) => { const r = C.crossings(pm(m).items, w); return r.pts.map(p => `${p.ax ? '~' : ''}${p.xs},${p.ay ? '~' : ''}${p.ys}`).join(' ') + (r.same ? ' 重疊' : ''); };
+  const T = [
+    ['y=2x+1 y=-x+4', '1,3'], ['x+y=5 2x-y=1', '2,3'], ['y=x y=3x+1', '-1/2,-1/2'], ['y=0.5x y=2-0.3x', '2.5,1.25'], ['x=2 y=3', '2,3'], ['x=2 x=3', ''], ['y=x+1 y=x-1', ''], ['y=x+1 2y=2x+2', ' 重疊'],
+    ['y=x² y=x+2', '-1,1 2,4'], ['y=x² y=2x-1', '1,1'], ['y=x² y=x-5', ''], ['y=x² y=x+1', '1/2-√5/2,3/2-√5/2 1/2+√5/2,3/2+√5/2'], ['y=x² y=5', '-√5,5 √5,5'], ['y=x² x=3', '3,9'], ['y=x² y=-x+1', '-1/2-√5/2,3/2+√5/2 -1/2+√5/2,3/2-√5/2'],
+    ['y=x²-2x-3 y=0', '-1,0 3,0'], ['y=x² y=-x²+8', '-2,4 2,4'], ['y=x²+x y=x²-x+4', '2,6'], ['y=x² y=2x²-2x-1', '1-√2,3-2√2 1+√2,3+2√2'], ['y²=4x y=x', '0,0 4,4'], ['y²=4x x=y²-3', '1,-2 1,2'], ['y²=x y=x²', '0,0 1,1'],
+    ['x²+y²=25 y=x+1', '-4,-3 3,4'], ['x²+y²=9 y=3', '0,3'], ['x²+y²=9 x=4', ''], ['x²+y²=9 y=x', '-3√2/2,-3√2/2 3√2/2,3√2/2'], ['x²+y²=25 (x-6)²+y²=25', '3,-4 3,4'], ['x²+y²=4 x²+y²=9', ''], ['x²+y²=4 2x²+2y²=8', ' 重疊'], ['x²+y²=5 x²-y²=3', '-2,-1 -2,1 2,-1 2,1'], ['x²/9+y²/4=1 x²+y²=4', '0,-2 0,2'],
+    ['x²/9-y²/4=1 y=2/3x', ''], ['x²+y²=2 y=x²', '-1,1 1,1'],
+    ['y=2^x y=8', '3,8'], ['y=2^x y=x+1', '0,1 1,2'], ['y=log_2 x y=3-x', '2,1'], ['y=2^x y=log_2 x', ''], ['y=1/x y=x', '-1,-1 1,1'], ['y=1/x y=0', ''], ['y=√x y=x', '0,0 1,1'], ['y=√(x-1) y=x-1', '1,0 2,1'], ['y=|x| y=2', '-2,2 2,2'], ['y=x³ y=x', '-1,-1 0,0 1,1'], ['y=x³-3x y=2', '-1,2 2,2'], ['y=2^x y=3', '~1.58,3'], ['y=e^x y=x+1', '0,1'], ['y=e^x y=x', ''], ['y=|x| y=0', '0,0'], ['y=|x| y=x', ' 重疊'], ['y=√3x y=3', '√3,3'], ['xy=6 y=x+1', '-3,-2 2,3'],
+    ['y=x² (x≥0) y=x+2', '2,4'], ['y=x² (x<2) y=x+2', '-1,1'], ['y=x² (x≤2) y=x+2', '-1,1 2,4'],
+    ['A(0,0) B(4,4) C(0,4) D(4,0) A-B C-D', '2,2'], ['A(0,0) B(1,1) C(0,4) D(4,0) A-B C-D', ''], ['A(0,0) B(1,1) C(0,4) D(4,0) A-B- C-D', '2,2'], ['A(0,0) B(-1,-1) C(0,4) D(4,0) A-B- C-D', ''], ['A(0,0) B(-1,-1) C(0,4) D(4,0) -A-B- C-D', '2,2'], ['A(0,0) B(4,0) C(0,3) A-B-C-A y=x', '0,0 12/7,12/7'], ['A(1,-1) B(1,5) A-B y=2^x', '1,2'], ['y=2x+1', ''], ['A(1,1) y=x', '']];
+  for (const [m, want] of T) eq('交點 ' + m, X(m), want);
+  const pi = [-2 * Math.PI, 2 * Math.PI, -4, 4];
+  eq('三角函數的交點', [X('y=sin x y=cos x', pi), X('y=sin x y=1/2', [0, 6.3, -2, 2]), X('y=tan x y=1', [0, 6.3, -4, 4]), X('y=sin x y=0', [0, 6.3, -2, 2])], ['-7π/4,√2/2 -3π/4,-√2/2 π/4,√2/2 5π/4,-√2/2', 'π/6,1/2 5π/6,1/2', 'π/4,1 5π/4,1', '0,0 π,0 2π,0']);
+  const wa = (m, o = {}) => { const items = pm(m).items, g = C.autoRange(items, { cross: true, ...o }), c = C.setup(g.xFrom, g.xTo, g.yFrom, g.yTo, g.step, g.yStep); return { r: C.withAuto(items, c, { cross: true, ...o }), res: C.build({ id: 'x', area, cfg: c, items, every: 'one', grid: true, sign: true, cross: true, ...o }, brl) }; };
+  eq('交點的答案', [C.answerText(wa('y=2x+1 y=-x+4').r.items), C.answerText(wa('y=2^x y=3').r.items), C.answerText(wa('y=x² y=x+1').r.items)], ['交點（1，3）', '交點（約1.58，3）', '交點（2分之1減2分之根號5，1又2分之1減2分之根號5）、交點（2分之1加2分之根號5，1又2分之1加2分之根號5）']);
+  eq('自己打了那一點、頂點不重複', [C.answerText(wa('y=2x+1 y=-x+4 P(1,3)').r.items), C.answerText(wa('y=x² 虛線 x=0', { vertex: true }).r.items)], ['P（1，3）', '頂點（0，0）']);
+  eq('自動範圍看得到交點', wa('y=x y=1/2x+10').r.missed, []);
+  ok('太遠的提醒', wa('y=x y=1.001x+1').res.notes.some(n => /範圍外.*交點/.test(n)));
+  ok('沒有交點、重疊的提醒', wa('y=x+1 y=x-1').res.notes.some(n => /沒有交點/.test(n)) && wa('y=x+1 y=x+1').res.notes.some(n => /重疊/.test(n)) && !wa('y=x+1').res.notes.length);
+  ok('約略值的提醒、點畫在準的位置', wa('y=2^x y=3').res.notes.some(n => /約略值/.test(n)) && Math.abs(wa('y=2^x y=3').r.items[2].x.n - Math.log2(3)) < 1e-9);
+  ok('坐標標在旁邊', wa('y=2x+1 y=-x+4', { ptLabel: 'coord' }).res.labels.some(l => l.text === '(1,3)'));
+  ok('沒勾就不標', !C.withAuto(pm('y=x y=-x').items, cfg, {}).items.some(i => i.kind));
+  // 隨機：公式算的跟數值找的一樣，而且代回去成立
+  let seed = 7; const rnd = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; }, k = () => rnd(9) - 4, nz = () => k() || 1, sg = n => (n < 0 ? '-' : '+') + Math.abs(n);
+  const mk = [() => `y=${nz()}x${sg(k())}`, () => `x=${k()}`, () => `y=${nz()}/2x²${sg(k())}x${sg(k())}`, () => `x=${nz()}y²${sg(k())}y${sg(k())}`, () => `(x${sg(k())})²+(y${sg(k())})²=${1 + rnd(20)}`, () => `x²/${1 + rnd(16)}+y²/${1 + rnd(16)}=1`, () => `x²/${1 + rnd(9)}-y²/${1 + rnd(9)}=1`, () => `y=2^x${sg(k())}`, () => `y=x³${sg(k())}x`];
+  const F = src => { const [l, r] = src.split('=').map(t => t.replace(/²/g, '**2').replace(/³/g, '**3').replace(/\^/g, '**').replace(/(\d)([xy(])/g, '$1*$2')); return new Function('x', 'y', `return (${l})-(${r})`); };
+  let n = 0;
+  for (let j = 0; j < 600; j++) {
+    const a = mk[rnd(mk.length)](), b = mk[rnd(mk.length)](), its = pm(a + '\n' + b).items; if (its.length < 2 || a === b) continue;
+    const { pts, same } = C.crossings(its, [-40, 40, -400, 400]); if (same) continue;
+    const Fa = F(a), Fb = F(b);
+    for (const p of pts) { n++; const x = p.x.n / p.x.d, y = p.y.n / p.y.d; ok(`代回去 ${a}、${b}：${p.xs},${p.ys}`, Math.abs(Fa(x, y)) < 1e-5 * (1 + y * y + x * x) && Math.abs(Fb(x, y)) < 1e-5 * (1 + y * y + x * x)); }
+    // 不漏：第一條線上細看第二條的正負號變了幾次（只在 y 是 x 的函數時）
+    if (/^y=/.test(a) && !/^x=/.test(b)) { const f = its[0].f || C.fnOf(its[0]); let c = 0, prev = null; for (let x = -10.00037; x < 10; x += 0.0011) { const y = f(x); if (Math.abs(y) > 390) { prev = null; continue; } const v = Fb(x, y); if (prev != null && prev * v < 0) c++; prev = v; }
+      const got = pts.filter(p => { const x = p.x.n / p.x.d, y = p.y.n / p.y.d; return Math.abs(x) < 10 && Math.abs(y) < 390; }).length; ok(`不漏 ${a}、${b}：${got} < ${c}`, got >= c); }
+  }
+  ok('隨機的夠多：' + n, n > 300); }
 
 console.log(fail ? `${fail} 項不通過` : '全部通過');
 process.exit(fail ? 1 : 0);

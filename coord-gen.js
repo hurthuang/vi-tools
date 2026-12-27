@@ -518,6 +518,7 @@
   const numSrc = (v, dec) => v.d === 1 ? String(v.n) : dec && Number.isInteger(val(v) * 1e4) ? String(val(v)) : v.n + '/' + v.d;
   // h ± √k（h、k 是有理數）→ 寫法：3、-1/2、√5、1-2√3、1+√5/2
   function rootSrc(h, k, sign, dec) {
+    if (!k.n) return numSrc(h, dec);
     let m = k.n * k.d, s = 1;
     for (let f = 2; f * f <= m; f++) while (m % (f * f) === 0) { m /= f * f; s *= f; }
     const c = Q(s, k.d);                                                 // √k = c√m
@@ -552,8 +553,187 @@
     }
     return f;
   }
+  // ── 交點：兩條線（直線、線段、拋物線、圓錐曲線、一般函數）的交點 ──
+  //   式子都是有理數、解得出來的（一條是直線、兩條拋物線、兩個圓…）用公式算，寫成分數、根號；
+  //   其他的用數值找，再看是不是分數、√、π 的倍數；都不是就寫小數兩位，記 approx（答案寫「約」，點還是畫在準確的位置）
+  const NICE = 12;                                                        // 根號寫法超過這麼長就寫小數
+  const isQ = a => Number.isSafeInteger(a.n) && Number.isSafeInteger(a.d);
+  // 標記 → 可以算交點的線；連線拆成一段一段（lim：p + t(q-p)，t 在 t0～t1）
+  function crossParts(items) {
+    const { named } = pointsOf(items), out = [];
+    items.forEach((it, no) => {
+      const dec = /\./.test(it.src || '');
+      if (it.type !== 'chain') { if (it.type === 'line' || it.type === 'vline' || CURVES.includes(it.type)) out.push({ ...it, no, dec }); return; }
+      const ps = it.pts.map(p => p.ref ? named[p.ref] : p), last = ps.length - 1;
+      for (let j = 0; j < last; j++) {
+        const p = ps[j], q = ps[j + 1];
+        if (!p || !q || same(p.x, q.x) && same(p.y, q.y)) continue;
+        const lim = { p: [val(p.x), val(p.y)], q: [val(q.x), val(q.y)], t0: j === 0 && it.from ? -Infinity : 0, t1: j + 1 === last && it.to ? Infinity : 1 };
+        const all = [p.x, p.y, q.x, q.y].every(isQ), o = { no, dec: [p, q].some(z => /\./.test(z.xs + z.ys)), lim };
+        if (same(p.x, q.x)) out.push({ ...o, type: 'vline', c: p.x });
+        else { const a = all ? div(sub(q.y, p.y), sub(q.x, p.x)) : real((lim.q[1] - lim.p[1]) / (lim.q[0] - lim.p[0])); out.push({ ...o, type: 'line', a, b: all ? sub(p.y, mul(a, p.x)) : real(lim.p[1] - a.n / a.d * lim.p[0]) }); }
+      }
+    });
+    return out;
+  }
+  // 這一點有沒有在畫出來的那一段上（x 的範圍；沒有等號的端點不算）
+  function onPart(it, x, y) {
+    const { lo, hi } = it.dom || {}, e = 1e-7;
+    if (lo && x < lo.v + (lo.closed ? -e : e) || hi && x > hi.v + (hi.closed ? e : -e)) return false;
+    if (!it.lim) return true;
+    const { p, q, t0, t1 } = it.lim, d = [q[0] - p[0], q[1] - p[1]], t = ((x - p[0]) * d[0] + (y - p[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2);
+    return t >= t0 - e && t <= t1 + e;
+  }
+  // 二次以內的式子 → [x², y², x, y, 1] 的係數（有理數）；有無理數的 null
+  function polyOf(it) {
+    const O = Q(0), neg = a => sub(O, a);
+    let r = null;
+    if (it.type === 'line') r = [O, O, neg(it.a), Q(1), neg(it.b)];
+    if (it.type === 'vline') r = [O, O, Q(1), O, neg(it.c)];
+    if (it.type === 'quad') r = [neg(it.a), O, neg(it.b), Q(1), neg(it.c)];
+    if (it.type === 'hquad') r = [O, neg(it.a), Q(1), neg(it.b), neg(it.c)];
+    if (it.type === 'conic') {
+      const { h, k, p, q } = it, u = div(Q(1), p), v = div(Q(1), q), m = Q(-2);
+      r = [u, v, mul(m, mul(h, u)), mul(m, mul(k, v)), sub(add(mul(mul(h, h), u), mul(mul(k, k), v)), Q(1))];
+    }
+    return r && [it.a, it.b, it.c, it.h, it.k, it.p, it.q].every(z => !z || isQ(z)) && r.every(isQ) ? r : null;
+  }
+  // Az²+Bz+C=0 → [{ h, k, s }]（h ± √k）；全部是 0 → 'same'
+  function roots2(A, B, C) {
+    if (!A.n) return B.n ? [{ h: div(sub(Q(0), C), B), k: Q(0), s: 1 }] : C.n ? [] : 'same';
+    const h = div(B, mul(Q(-2), A)), k = sub(mul(h, h), div(C, A));
+    return k.n < 0 ? [] : k.n ? [-1, 1].map(s => ({ h, k, s })) : [{ h, k, s: 1 }];
+  }
+  // 用公式算 → [[x, y], …]，x、y 是 { h, k, s }（h + s√k）；'same' 是同一條；null 是要用數值找
+  function exactCross(a, b) {
+    let P = polyOf(a), R = polyOf(b);
+    if (!P || !R) return null;
+    const lin = p => !p[0].n && !p[1].n;
+    if (!lin(P) && !lin(R)) {
+      // 兩條 y=…（或兩條 x=…）：相減剩一個未知數
+      for (const [i, j, u, v] of [[0, 1, 2, 3], [1, 0, 3, 2]]) if (!P[j].n && !R[j].n && P[v].n && R[v].n) {
+        const [p, r] = [P, R].map(z => z.map(c => div(c, z[v]))), zs = roots2(sub(p[i], r[i]), sub(p[u], r[u]), sub(p[4], r[4]));
+        if (zs === 'same') return zs;
+        // v = -(αu²+βu+γ)，u = h + s√k → u² = h²+k + 2hs√k
+        return zs.map(z => { const m = sub(Q(0), add(mul(mul(Q(2), z.h), p[i]), p[u])), w = { h: sub(Q(0), add(add(mul(p[i], add(mul(z.h, z.h), z.k)), mul(p[u], z.h)), p[4])), k: mul(mul(m, m), z.k), s: z.s * Math.sign(m.n) }; return i === 0 ? [z, w] : [w, z]; });
+      }
+      // 平方項成比例（兩個圓…）：消掉平方項變成一條直線
+      const i = P[0].n ? 0 : 1, t = R[i].n ? div(P[i], R[i]) : null, L = t && P.map((c, k) => sub(c, mul(t, R[k])));
+      if (!L || L[0].n || L[1].n) return null;
+      if (!L[2].n && !L[3].n) return L[4].n ? [] : 'same';
+      R = P; P = L;
+    } else if (!lin(P)) [P, R] = [R, P];
+    // P 是直線：代進 R
+    const sw = !P[3].n, [i, j, u, v] = sw ? [1, 0, 3, 2] : [0, 1, 2, 3], m = div(P[u], sub(Q(0), P[v])), n = div(P[4], sub(Q(0), P[v]));   // v = m u + n
+    const zs = roots2(add(R[i], mul(R[j], mul(m, m))), add(add(R[u], mul(Q(2), mul(R[j], mul(m, n)))), mul(R[v], m)), add(add(mul(R[j], mul(n, n)), mul(R[v], n)), R[4]));
+    if (zs === 'same') return zs;
+    return zs.map(z => { const w = { h: add(mul(m, z.h), n), k: mul(mul(m, m), z.k), s: z.s * Math.sign(m.n) }; return sw ? [w, z] : [z, w]; });
+  }
+  // 離曲線多遠的式子：在線上是 0
+  function gapFn(it) {
+    if (it.type === 'vline') { const c = val(it.c); return x => x - c; }
+    if (it.type === 'hquad') { const [a, b, c] = [it.a, it.b, it.c].map(val); return (x, y) => x - ((a * y + b) * y + c); }
+    if (it.type === 'conic') { const [h, k, p, q] = [it.h, it.k, it.p, it.q].map(val); return (x, y) => (x - h) ** 2 / p + (y - k) ** 2 / q - 1; }
+    const f = fnOf(it); return (x, y) => y - f(x);
+  }
+  // 參數式：[[t → [x, y], 起, 迄], …]；win = [x0, x1, y0, y1]
+  function tracks(it, [x0, x1, y0, y1]) {
+    if (it.type === 'vline') { const c = val(it.c); return [[t => [c, t], y0, y1]]; }
+    if (it.type === 'hquad') { const [a, b, c] = [it.a, it.b, it.c].map(val); return [[t => [(a * t + b) * t + c, t], y0, y1]]; }
+    if (it.type === 'conic') {
+      const h = val(it.h), k = val(it.k), rx = Math.sqrt(Math.abs(val(it.p))), ry = Math.sqrt(Math.abs(val(it.q)));
+      if (it.kind !== 'hyper') return [[t => [h + rx * Math.cos(t), k + ry * Math.sin(t)], -0.1, 2 * Math.PI]];
+      const T = Math.asinh(Math.max(Math.abs(x0 - h), Math.abs(x1 - h)) / rx + Math.max(Math.abs(y0 - k), Math.abs(y1 - k)) / ry);
+      return [-1, 1].map(s => [it.p.n > 0 ? t => [h + s * rx * Math.cosh(t), k + ry * Math.sinh(t)] : t => [h + rx * Math.sinh(t), k + s * ry * Math.cosh(t)], -T, T]);
+    }
+    const f = fnOf(it), r = span1(it, x0, x1);
+    return r ? [[t => [t, f(t)], r[0], r[1]]] : [];
+  }
+  // 數值找 → [[x, y], …]（小數）；'same' 是有一段重疊
+  function numCross(a, b, win) {
+    if (a.type === 'func' && b.type !== 'func') [a, b] = [b, a];
+    const G = gapFn(b), out = [], N = 4000;
+    for (const [at, t0, t1] of tracks(a, win)) {
+      const g = t => { const v = G(...at(t)); return Number.isFinite(v) ? v : NaN; }, T = Array.from({ length: N + 1 }, (_, k) => t0 + (t1 - t0) * k / N), V = T.map(g);
+      const tol = t => 1e-9 * (1 + Math.abs(at(t)[1])), take = (t, loose) => { if (Math.abs(g(t)) < tol(t) * (loose || 1)) out.push(at(t)); };
+      if (V.filter((v, k) => Math.abs(v) < tol(T[k])).length > N / 50) return 'same';
+      for (let k = 0; k <= N; k++) {
+        if (Math.abs(V[k]) < tol(T[k])) { out.push(at(T[k])); continue; }
+        if (!k) continue;
+        let [u, v, fu, fv] = [T[k - 1], T[k], V[k - 1], V[k]];
+        if (Number.isNaN(fu) !== Number.isNaN(fv)) {                      // 開始有值的地方（√x 的 0）
+          let [i, o] = Number.isNaN(fu) ? [v, u] : [u, v];
+          for (let j = 0; j < 80; j++) { const m = (i + o) / 2; if (Number.isNaN(g(m))) o = m; else i = m; }
+          take(i, 1e3); if (Number.isNaN(fu)) { u = i; fu = g(i); } else { v = i; fv = g(i); }
+        }
+        if (fu * fv < 0) {
+          for (let j = 0; j < 80; j++) { const m = (u + v) / 2, w = g(m); if (fu * w <= 0) v = m; else { u = m; fu = w; } }
+          take(v, 1e3);
+        }
+        // 相切：兩邊同號、中間最靠近 0
+        if (k < N && V[k - 1] * V[k] > 0 && V[k] * V[k + 1] > 0 && Math.abs(V[k]) <= Math.abs(V[k - 1]) && Math.abs(V[k]) <= Math.abs(V[k + 1])) {
+          let p = T[k - 1], q = T[k + 1];
+          for (let j = 0; j < 100; j++) { const m = p + (q - p) / 3, n = q - (q - p) / 3; if (Math.abs(g(m)) < Math.abs(g(n))) q = n; else p = m; }
+          const t = (p + q) / 2; if (g(t) * V[k] >= 0 || Math.abs(g(t)) < tol(t)) take(t);
+        }
+      }
+    }
+    return out;
+  }
+  // 小數 → 分數、√、π 的倍數的寫法；都不是就 null
+  function spot(v, trig) {
+    const e = 1e-6, frac = (x, D) => { for (let d = 1; d <= D; d++) if (Math.abs(x * d - rd(x * d)) < e * d) return Q(rd(x * d), d); return null; };
+    if (Math.abs(v) < e) return '0';
+    let q = trig && frac(v / Math.PI, 12);
+    if (q) return piText(q);
+    if ((q = frac(v, 60))) return numSrc(q);
+    return (q = frac(v * v, 36)) && q.n * q.d < 1e4 ? rootSrc(Q(0), q, Math.sign(v)) : null;
+  }
+  const rough = v => String(rd(v * 100) / 100 + 0);
+  // 所有的交點 → { pts, same（有重疊的線） }；win = [x0, x1, y0, y1] 是用數值找的範圍
+  function crossings(items, win) {
+    const L = crossParts(items), pts = [];
+    let over = false;
+    const put = (x, y, xs, ys) => {
+      if (pts.some(p => Math.abs(val(p.x) - x) < 1e-6 && Math.abs(val(p.y) - y) < 1e-6)) return;
+      const p = autoPoint('交點', xs || rough(x), ys || rough(y));
+      if (!xs) { p.x = real(x); p.ax = true; } if (!ys) { p.y = real(y); p.ay = true; }
+      pts.push(p);
+    };
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], b = L[j], dec = a.dec || b.dec;
+      if (a.no === b.no) continue;
+      const ex = exactCross(a, b), good = Array.isArray(ex) && ex.every(p => p.every(z => isQ(z.h) && isQ(z.k) && z.k.n * z.k.d < 1e12));
+      if (ex === 'same') { over = true; continue; }
+      if (good) {
+        for (const p of ex) {
+          const [x, y] = p.map(z => val(z.h) + z.s * Math.sqrt(val(z.k)));
+          if (!onPart(a, x, y) || !onPart(b, x, y)) continue;
+          const [xs, ys] = p.map(z => { const t = rootSrc(z.h, z.k, z.s, dec); return z.h.d > 99 && /\//.test(t) || t.length > NICE ? '' : t; });
+          put(x, y, xs, ys);
+        }
+        continue;
+      }
+      const r = numCross(a, b, win), trig = [a, b].some(z => z.type === 'func' && z.trig.length);
+      if (r === 'same') { over = true; continue; }
+      const Fa = gapFn(a), Fb = gapFn(b);
+      for (const [x, y] of r) {
+        if (!onPart(a, x, y) || !onPart(b, x, y)) continue;
+        let xs = spot(x, trig), ys = spot(y, false);
+        const u = xs ? val(parseCoord(xs)) : x, v = ys ? val(parseCoord(ys)) : y;
+        // 剛好很接近而已的不算：代回去要成立
+        if ((xs || ys) && ![Fa(u, v), Fb(u, v)].every(g => Math.abs(g) < 1e-7 * (1 + Math.abs(v)))) xs = ys = null;
+        put(x, y, xs, ys);
+      }
+    }
+    pts.sort((p, q) => val(p.x) - val(q.x) || val(p.y) - val(q.y));
+    return { pts, same: over, lines: new Set(L.map(l => l.no)).size };
+  }
+  // 用數值找的範圍：格子，沒有三角函數時至少 -20～20（格子外的也找得到，才能提醒）
+  const crossWin = (items, w) => items.some(it => it.type === 'func' && it.trig.length) ? w : [Math.min(w[0], -20), Math.max(w[1], 20), Math.min(w[2], -20), Math.max(w[3], 20)];
+
   const AUTO = { vertex: '頂點', center: '中心', focus: '焦點', directrix: '準線', asym: '漸近線' };
-  // 照選項（opts.vertex、center、focus、directrix、asym）加上去 → { items, missed: ['焦點', …]（在範圍外、沒有標的） }
+  // 照選項（opts.vertex、center、focus、directrix、asym、cross）加上去 → { items, missed: ['焦點', …]（在範圍外、沒有標的）, cross（crossings 的結果） }
   //   已經有同一點的不重複
   function withAuto(items, cfg, opts) {
     const out = items.slice(), missed = [];
@@ -566,7 +746,15 @@
         out.push(o);
       }
     }
-    return { items: out, missed: [...new Set(missed)] };
+    let cross = null;
+    if (opts.cross) {
+      cross = crossings(items, crossWin(items, [cfg.x.from, cfg.x.to, cfg.y.from, cfg.y.to].map(val)));
+      for (const o of cross.pts) {
+        if (!inside(o, cfg)) missed.push('交點');
+        else if (!pointsOf(out).list.some(p => Math.abs(val(p.x) - val(o.x)) < 1e-6 && Math.abs(val(p.y) - val(o.y)) < 1e-6)) out.push(o);
+      }
+    }
+    return { items: out, missed: [...new Set(missed)], cross };
   }
   const within = (v, a) => val(v) >= val(a.from) - 1e-9 && val(v) <= val(a.to) + 1e-9;
   const inside = (p, cfg) => within(p.x, cfg.x) && within(p.y, cfg.y);
@@ -600,7 +788,7 @@
   function answerText(items, style) {
     const seen = new Set(), out = [];
     for (const p of pointsOf(items).list) {
-      const t = (p.hollow ? '空心' : '') + (p.name || p.kind || '') + '（' + wordNum(p.x, p.xs) + '，' + wordNum(p.y, p.ys) + '）';
+      const t = (p.hollow ? '空心' : '') + (p.name || p.kind || '') + '（' + (p.ax ? '約' + wordNum(parseNum(p.xs), p.xs) : wordNum(p.x, p.xs)) + '，' + (p.ay ? '約' + wordNum(parseNum(p.ys), p.ys) : wordNum(p.y, p.ys)) + '）';
       if (!seen.has(t)) { seen.add(t); out.push(t); }
     }
     return out.join('、');
@@ -619,7 +807,7 @@
       const ts = surdTerms(src);
       if (ts) return [src, surd(ts)];
       const st = numStyle(src), o = { mixed: /又/.test(src), reduce: true, sign: false }; return [numText(v, st, o), numBraille(v, st, o)]; };
-    const [xt, xb] = one(p.x, p.xs), [yt, yb] = one(p.y, p.ys);
+    const [xt, xb] = one(p.ax ? parseNum(p.xs) : p.x, p.xs), [yt, yb] = one(p.ay ? parseNum(p.ys) : p.y, p.ys);
     return { text: `(${xt},${yt})`, brl: '⠷' + xb + '⠠⠀' + yb + '⠾' };
   }
 
@@ -650,7 +838,8 @@
   // 自動範圍：照標記決定 → { xFrom, xTo, yFrom, yTo, step, yStep }（文字，yStep 空白＝跟 x 一樣）
   //   至少 -5～5 每格 1；放得下所有的點、曲線的頂點與交點、橢圓整個、雙曲線兩支的彎曲處、有勾的自動標出（opts 同 withAuto）
   //   一般函數、有限制 x 範圍的：見 lookAt；三角函數（裡面沒有 π）或範圍用 π 寫的，x 軸用 π 當刻度
-  //   每個方向最多 16 格，放不下就把每格改成 2、5、10…；x、y 每格盡量一樣（有圓、橢圓、雙曲線時一定一樣），一樣會讓一邊少於 6 格才分開
+  //   x、y 每格一樣（斜率、曲線的形狀才對），每個方向最多 20 格，放不下就兩軸一起改成每格 2、5、10…；短的方向往兩邊補格子（opts.area 是紙上的地方，noPad 不補）
+  //   opts.freeStep（選項「x、y 每格可以不同」）：每個方向最多 16 格，一樣會讓一邊少於 6 格時各自決定
   function autoRange(items, opts = {}) {
     const xs = [0], ys = [0], need = (x, y) => { if (x != null && isFinite(x)) xs.push(x); if (y != null && isFinite(y)) ys.push(y); };
     for (const p of pointsOf(items).list) need(val(p.x), val(p.y));
@@ -709,17 +898,31 @@
       for (const key of ['vertex', 'center', 'focus']) if (opts[key]) for (const p of f[key]) need(val(p.x), val(p.y));
       if (opts.directrix) for (const l of f.directrix) if (l.type === 'vline') need(val(l.c)); else need(null, val(l.b));
     }
+    // 交點也要看得到；差不多平行的線交在很遠的地方就不管（畫的時候會提醒在範圍外）
+    if (opts.cross) {
+      const far = Math.max(100, ...xs.map(Math.abs), ...ys.map(Math.abs));
+      for (const p of crossings(items, crossWin(items, [-5, 5, -5, 5])).pts) if (Math.max(Math.abs(val(p.x)), Math.abs(val(p.y))) <= far) need(val(p.x), val(p.y));
+    }
     // 一個方向、一種每格 → [從, 到]（每格的倍數；點離邊至少半格）
     function span(vs, st) {
       const b0 = st === 1 ? base : 1, e = 1e-9;
       return [-Math.max(b0, Math.ceil(-Math.min(...vs) / st + 0.5 - e) * (Math.min(...vs) < 0 ? 1 : 0)), Math.max(b0, Math.ceil(Math.max(...vs) / st + 0.5 - e) * (Math.max(...vs) > 0 ? 1 : 0))].map(k => k * st);
     }
     function cells(vs, st) { const [a, b] = span(vs, st); return (b - a) / st; }
-    function fit(vs) { const steps = [1, 2, 5]; for (let k = 0; k < 24; k++) steps.push(steps[k] * 10); return steps.find(st => cells(vs, st) <= 16) || steps[steps.length - 1]; }
-    let sx = fit(xs), sy = fit(ys);
+    function fit(vs, max = 16) { const steps = [1, 2, 5]; for (let k = 0; k < 24; k++) steps.push(steps[k] * 10); return steps.find(st => cells(vs, st) <= max) || steps[steps.length - 1]; }
+    const most = opts.freeStep ? 16 : 20;
+    let sx = fit(xs, most), sy = fit(ys, most);
     const big = Math.max(sx, sy);
-    if (items.some(it => it.type === 'conic') || cells(sx < sy ? xs : ys, big) >= 6) sx = sy = big;
-    const [x0, x1] = span(xs, sx), [y0, y1] = span(ys, sy);
+    if (!opts.freeStep || cells(sx < sy ? xs : ys, big) >= 6) sx = sy = big;
+    let [x0, x1] = span(xs, sx), [y0, y1] = span(ys, sy);
+    // 每格一樣時，短的方向往兩邊補到跟另一個方向差不多：格子的大小由長的方向決定，紙上本來就空著
+    //   （扣掉軸名、箭頭、數字要的地方，補了格子也不會變小）
+    if (!opts.freeStep && !opts.noPad) {
+      const { w, h } = opts.area || { w: 1, h: 1 }, W = opts.area ? w - 60 : 1, H = opts.area ? h - 60 : 1, nx = (x1 - x0) / sx, ny = (y1 - y0) / sy;
+      const more = (n, other, a, b) => Math.max(0, Math.floor((Math.min(other, Math.floor(other * a / b)) - n) / 2));
+      const ax = more(nx, ny, W, H) * sx, ay = more(ny, nx, H, W) * sy;
+      x0 -= ax; x1 += ax; y0 -= ay; y1 += ay;
+    }
     return { xFrom: String(x0), xTo: String(x1), yFrom: String(y0), yTo: String(y1), step: String(sx), yStep: sy === sx ? '' : String(sy) };
   }
   // 看函數在 [a, b] 裡有什麼要放進範圍 → { xs, ys, pole（有沒有衝到無限大的地方）, near（離原點最近的一點） }
@@ -913,7 +1116,8 @@
 
   // ── 畫 ───────────────────────────────────────────────
   // opts = { id, area:{x,y,w,h}, cfg (setup 的結果), items, every:'one'|'points'|'auto'|'none'|數字, grid, sign,
-  //            vertex、center、focus、directrix、asym（自動標出，見 AUTO）、ptLabel:'name'|'coord'（點旁邊標名字，或名字和坐標）, ends（false 不畫限制範圍的端點）,
+  //            vertex、center、focus、directrix、asym（自動標出，見 AUTO）、cross（標交點）、ptLabel:'name'|'coord'（點旁邊標名字，或名字和坐標）, ends（false 不畫限制範圍的端點）,
+  //            autoRange、freeStep（只用來決定要不要提醒圖太窄）,
   //            eqs（true 每個式子都標在圖上；不然只標寫了「標式子」的）, dx?, dy?（整個平面搬多少） }
   //   brl = { toBraille(text), brlWidth(brl), height, math?(LaTeX) → 點字（標式子用；沒有或轉不出來就不標並提醒） }
   //   回傳 { objs, labels, unit, tips, notes（要提醒老師的事） } 或 { error }
@@ -930,7 +1134,7 @@
   function buildAt(opts, brl, rows) {
     const { id, cfg, area } = opts, tag = p => `cp:${id}:${p}`;
     const o = { mixed: true, reduce: false, sign: opts.sign };
-    const { items, missed } = withAuto(opts.items || [], cfg, opts);
+    const { items, missed, cross } = withAuto(opts.items || [], cfg, opts);
     const bh = brl.height, xStep = cfg.x.step, yStep = cfg.y.step, notes = [];
     const xs = [], ys = [];
     // 刻度的數值、文字、點字（用 π 的軸：數值是小數，文字照 π 的倍數）
@@ -1025,8 +1229,20 @@
     if (iy0 >= 0 && near(1, ay)) notes.push('曲線有一段貼著 x 軸，摸起來可能分不開（可以縮小範圍，或把 y 每格改小）');
     if (ix0 >= 0 && near(0, ax)) notes.push('曲線有一段貼著 y 軸，摸起來可能分不開（可以縮小範圍，或把 x 每格改小）');
     if (items.filter(it => CURVES.includes(it.type) && !it.dom).length > 2) notes.push('同一張圖超過兩條曲線，可能太擠');
+    // 自動範圍、兩軸每格一樣時，一個方向只剩幾格
+    if (opts.autoRange && !opts.freeStep && !cfg.x.pi) {
+      const a = autoRange(opts.items || [], { ...opts, noPad: true }), nx = (a.xTo - a.xFrom) / a.step, ny = (a.yTo - a.yFrom) / a.step;   // 還沒補之前的格數
+      if (Math.min(nx, ny) < 6) notes.push(`圖太${nx < ny ? '窄' : '扁'}，可以到「範圍」勾「x、y 每格可以不同」`);
+    }
     if (cmp(xStep, yStep) !== 0 && items.some(it => it.kind === 'circle')) notes.push('x、y 每格不同，圓會變成橢圓');
     if (missed.length) notes.push('在範圍外，沒有標：' + missed.join('、'));
+    if (cross) {
+      const shown = items.filter(it => it.kind === '交點');
+      if (cross.same) notes.push('有兩條線重疊，重疊的地方不標交點');
+      else if (!cross.pts.length && cross.lines > 1) notes.push('這些線沒有交點');
+      if (shown.some(p => p.ax || p.ay)) notes.push('有的交點坐標不是整數、分數或簡單的根號，寫成小數兩位（約略值）');
+      if (shown.some((p, k) => shown.some((q, j) => j > k && Math.hypot(X(p.x) - X(q.x), Y(p.y) - Y(q.y)) < 2 * DOT_R + 4))) notes.push('有的交點靠得很近，摸起來可能分不開');
+    }
     // 標籤：先放的優先，後放的撞到就不放
     const labels = [], boxes = [];
     const place = (text, b, x, y, part, force) => {
@@ -1358,7 +1574,7 @@
     return null;
   }
 
-  const api = { TEMPLATES, fromTemplate, toTemplate, fnOf, toTex, parseMarks, splitProblems, toLines, autoRange, undefinedNames, answerText, withAuto, setup, outside, build, locate, strip, planeOf };
+  const api = { TEMPLATES, fromTemplate, toTemplate, fnOf, toTex, parseMarks, splitProblems, toLines, autoRange, undefinedNames, answerText, withAuto, crossings, setup, outside, build, locate, strip, planeOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CoordGen = api;
 })(typeof window !== 'undefined' ? window : globalThis);
