@@ -48,6 +48,10 @@ button:disabled { opacity: .5; cursor: default; }
 }
 #drop.over { border-color: var(--accent); background: var(--accent-soft); }
 .status { min-height: 1.7em; margin: 10px 0 0; color: var(--muted); }
+.prog { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.prog[hidden] { display: none; }
+.prog progress { flex: 1 1 240px; max-width: 520px; height: 18px; accent-color: var(--accent); }
+.prog span { color: var(--muted); }
 .result { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 @media (max-width: 760px) { .result { grid-template-columns: 1fr; } #imgs { height: auto; max-height: 50vh; } textarea { height: 50vh; } }
 #imgs { height: 70vh; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
@@ -115,6 +119,7 @@ window.addEventListener('message', e => { if (e.data && e.data.type === 'setThem
   <input type="file" id="file" accept="image/*" multiple hidden>
   <div id="drop" style="margin-top:12px">也可以把圖檔拖到這裡。可以一次選好幾張，照順序辨識。</div>
   <p class="status" id="st" role="status" aria-live="polite"></p>
+  <div class="prog" id="prog" hidden><progress id="prog-bar" max="100" aria-label="辨識進度"></progress><span id="prog-t"></span></div>
   <div class="notice">
     <p>第一次使用會下載辨識模型（文字約 8 MB、算式約 33 MB），之後存在瀏覽器裡。手寫字、很小的字、模糊的照片容易認錯，請對照原圖檢查。
       算式：截圖只框一個算式（一行），太寬、夾很多中文的會認不好。
@@ -172,11 +177,55 @@ window.addEventListener('message', e => { if (e.data && e.data.type === 'setThem
   const st = s => { $('st').textContent = s || ''; };
   let busy = false, nImg = 0;
 
+  // 進度條：第幾張是真的；一張圖裡面做到哪裡，辨識程式不會說，用這台電腦上次花的時間估（到 90% 之後放慢，做完才滿）。
+  //   下載模型是真的進度。經過時間每秒更新，不放在 st（st 是報讀軟體會念的狀態）
+  const prog = {
+    timer: 0, n: 1, k: 0, t0: 0, exp: 0, kind: '',
+    begin(n, kind) {
+      this.n = n; this.k = 0; this.kind = kind; this.t0 = 0;
+      this.wait('準備中…');
+      $('prog').hidden = false;
+      clearInterval(this.timer);
+      this.timer = setInterval(() => this.draw(), 500);
+    },
+    wait(s) { this.t0 = 0; $('prog-bar').removeAttribute('value'); $('prog-t').textContent = s; },
+    download(m) {
+      this.t0 = 0;
+      if (m.total) $('prog-bar').value = m.loaded / m.total * 100; else $('prog-bar').removeAttribute('value');
+      $('prog-t').textContent = '下載辨識模型';
+    },
+    item(k) {   // 開始辨識第 k 張（從 0 起）
+      this.k = k; this.t0 = performance.now();
+      let s = 0;
+      try { s = +localStorage.getItem('vi-ocr-sec-' + this.kind); } catch (e) {}
+      this.exp = s > 0 ? s : this.kind === 'score' ? 15 : 4;
+      this.draw();
+    },
+    done() {
+      if (!this.t0) return;
+      const s = (performance.now() - this.t0) / 1000;
+      try { localStorage.setItem('vi-ocr-sec-' + this.kind, Math.max(0.5, (s + this.exp) / 2).toFixed(1)); } catch (e) {}
+      this.t0 = 0;
+      $('prog-bar').value = (this.k + 1) / this.n * 100;
+    },
+    draw() {
+      if (!this.t0) return;
+      const s = (performance.now() - this.t0) / 1000, r = s / this.exp;
+      const f = r < 1 ? 0.9 * r : 0.9 + 0.09 * (1 - Math.exp(1 - r));
+      $('prog-bar').value = (this.k + f) / this.n * 100;
+      $('prog-t').textContent = (this.n > 1 ? '第 ' + (this.k + 1) + '／' + this.n + ' 張，' : '') + '已經過 ' + Math.floor(s) + ' 秒' +
+        (r > 1.3 ? '，比預估久，還在辨識' : '（預估一張約 ' + Math.max(1, Math.round(this.exp)) + ' 秒）');
+    },
+    end() { clearInterval(this.timer); this.t0 = 0; $('prog').hidden = true; },
+  };
+
   vitoolsOcr.onprogress = m => {
+    if (busy) { if (m.stage === 'download') prog.download(m); else if (m.stage === 'init') prog.wait('準備中…'); }
     if (m.stage === 'download') st('下載辨識模型：' + (m.total ? Math.round(m.loaded / m.total * 100) + '%' : Math.round(m.loaded / 1048576) + ' MB'));
     else if (m.stage === 'init') st('準備辨識程式…');
   };
   vitoolsMfr.onprogress = m => {
+    if (busy) { if (m.stage === 'download' && !m.local) prog.download(m); else prog.wait('準備中…'); }
     if (m.stage === 'download' && !m.local) st('下載算式辨識模型（只有第一次，約 33 MB）：' + (m.total ? Math.round(m.loaded / m.total * 100) + '%' : Math.round(m.loaded / 1048576) + ' MB'));
     else st('載入算式辨識模型…');
   };
@@ -372,6 +421,7 @@ window.addEventListener('message', e => { if (e.data && e.data.type === 'setThem
     const parts = [];
     let nVert = 0;
     const math = mode() === 'math', score = mode() === 'score';
+    prog.begin(blobs.length, mode());
     try {
       if (math && !vitoolsMfr.loaded()) st((await vitoolsMfr.cached()) ? '載入算式辨識模型…' : '下載算式辨識模型（只有第一次，約 33 MB）…');
       for (let k = 0; k < blobs.length; k++) {
@@ -385,13 +435,16 @@ window.addEventListener('message', e => { if (e.data && e.data.type === 'setThem
         fig.append(cap, shown);
         $('imgs').appendChild(fig);
         if (score) {
-          st('辨識樂譜 ' + nImg + (blobs.length > 1 ? '（' + (k + 1) + '／' + blobs.length + '）' : '') + '：辨識套件用 Audiveris、homr 一起辨識，大約 10～20 秒…');
+          st('辨識樂譜 ' + nImg + (blobs.length > 1 ? '（' + (k + 1) + '／' + blobs.length + '）' : '') + '：辨識套件用 Audiveris、homr 一起辨識…');
+          prog.wait('準備中…');
           await vitoolsHaodian.ensure(st);
           if (!(vitoolsHaodian.found || {}).omr) {   // 桌面版背景啟動後才知道是試卷版
             showHd(vitoolsHaodian.found);
             throw new Error('這個辨識套件是試卷版（或比較舊的版本），沒有樂譜辨識，已經收起「樂譜」選項');
           }
+          prog.item(k);
           const r = await vitoolsHaodian.omr(await toDataURL(blobs[k]));
+          prog.done();
           r.results.forEach(x => scores.push({ n: nImg, engine: x.engine, xml: x.musicxml || '', error: x.error || '' }));
           const ok = r.results.filter(x => x.musicxml);
           shown.alt = '圖 ' + nImg + (ok.length ? '' : '（沒有辨識出樂譜）');
@@ -403,7 +456,9 @@ window.addEventListener('message', e => { if (e.data && e.data.type === 'setThem
           await vitoolsMfr.load();
           st('辨識算式 ' + nImg + (blobs.length > 1 ? '（' + (k + 1) + '／' + blobs.length + '）' : '') + '…');
           const t1 = performance.now();
+          prog.item(k);
           const r = await vitoolsMfr.recognize(mc);
+          prog.done();
           mc.width = mc.height = 0;
           const tex = (r.tex || '').trim();
           shown.alt = '圖 ' + nImg + (tex ? '' : '（沒有辨識到算式）');
@@ -413,6 +468,8 @@ window.addEventListener('message', e => { if (e.data && e.data.type === 'setThem
         st('辨識圖 ' + nImg + (blobs.length > 1 ? '（' + (k + 1) + '／' + blobs.length + '）' : '') + '…');
         const cv = toCanvas(im);
         const t0 = performance.now();
+        if (vitoolsOcr.load) await vitoolsOcr.load();   // 模型下載、載入的時間不算進辨識時間
+        prog.item(k);
         const res = await vitoolsOcr.recognize(cv);
         let use = cv, r = res;
         if (isVertical(res)) {
@@ -421,6 +478,7 @@ window.addEventListener('message', e => { if (e.data && e.data.type === 'setThem
           use = rotateCCW(cv);
           r = await vitoolsOcr.recognize(use);
         }
+        prog.done();
         const { lines } = vitoolsVtdocBuild.ocrLines(r, use.width, use.height);
         cv.width = cv.height = 0; use.width = use.height = 0;
         const text = lines.length ? toText(lines, $('opt-join').checked) : '';
@@ -455,6 +513,7 @@ window.addEventListener('message', e => { if (e.data && e.data.type === 'setThem
       st('辨識失敗：' + e.message);
     } finally {
       busy = false;
+      prog.end();
       ['btn-open', 'btn-paste'].forEach(id => { $(id).disabled = false; });
       const has = !!$('out').value;
       ['btn-copy', 'btn-save', 'btn-bt', 'btn-nc', 'btn-clear'].forEach(id => { $(id).disabled = !has; });
