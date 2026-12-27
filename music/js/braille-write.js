@@ -739,7 +739,7 @@
       warn: (msg) => {
         if (env.warned.has(msg)) return;
         env.warned.add(msg);
-        env.warnings.push({ msg, measure: mi });
+        env.warnings.push({ msg, measure: mi, part: part.id });
       },
     };
     let prefix = '';
@@ -751,7 +751,7 @@
       const plan = planValues(voice, meter, last || split || M.mayBeIncomplete(part, mi), opt.grouping && env.opts.grouping);
       if (plan.mismatch && !env.warned.has(part.id + ':' + mi + ':' + vi)) {
         env.warned.add(part.id + ':' + mi + ':' + vi);
-        env.warnings.push({ msg: '第 ' + env.numbers[mi] + ' 小節' + (part.hand ? { R: '（右手）', L: '（左手）', O: '（旋律提示）' }[part.hand] : '') + '的拍數與拍號不符', measure: mi });
+        env.warnings.push({ msg: '第 ' + env.numbers[mi] + ' 小節' + (part.hand ? { R: '（右手）', L: '（左手）', O: '（旋律提示）' }[part.hand] : '') + '的拍數與拍號不符', measure: mi, part: part.id });
       }
       ctx.wordEnd = false;
       // 有和弦名稱的小節不用部分小節重複：重複記號不帶和弦名稱（Par. 27.1.2）

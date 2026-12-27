@@ -7,7 +7,7 @@
   <link rel="icon" href="../favicon.ico" sizes="16x16 24x24 32x32 48x48 64x64">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <script src="js/theme.js?v=64"></script>
-  <link rel="stylesheet" href="css/style.css?v=64">
+  <link rel="stylesheet" href="css/style.css?v=65">
 </head>
 <body>
   <header class="site-header">
@@ -143,6 +143,13 @@
           <select id="paper-fit">
             <option value="fit">符合寬度（沒有捲軸）</option>
             <option value="scroll">原尺寸（有捲軸）</option>
+          </select>
+        </label>
+        <label>小節數
+          <select id="paper-barno">
+            <option value="each">每小節</option>
+            <option value="line">每行開頭</option>
+            <option value="none">不顯示</option>
           </select>
         </label>
         <label id="paper-all-wrap" hidden title="五線譜與播放包含檔案裡的所有聲部；點字只轉換選到的聲部">
@@ -336,9 +343,9 @@
   <script src="js/model.js?v=64"></script>
   <script src="js/sound.js?v=1"></script>
   <script src="js/durations.js?v=64"></script>
-  <script src="js/abc-parse.js?v=65"></script>
-  <script src="js/braille-write.js?v=64"></script>
-  <script src="js/braille-parse.js?v=64"></script>
+  <script src="js/abc-parse.js?v=66"></script>
+  <script src="js/braille-write.js?v=65"></script>
+  <script src="js/braille-parse.js?v=65"></script>
   <script src="js/abc-write.js?v=65"></script>
   <script src="js/abc-append.js?v=1"></script>
   <script src="js/annotate.js?v=64"></script>
@@ -356,6 +363,6 @@
   <script src="../voice-settings.js"></script>
   <script src="../speech-block.js"></script>
   <script src="../vtdoc.js"></script>
-  <script src="js/app.js?v=69"></script>
+  <script src="js/app.js?v=70"></script>
 </body>
 </html>

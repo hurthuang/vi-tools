@@ -1301,7 +1301,7 @@
         const res = D.solve(its, target, true);
         if (res) return res.values;
       }
-      if (warnAt != null) warn('第 ' + warnAt + ' 個小節的時值加總與拍號不符，已盡量推算', null);
+      if (warnAt != null) warn('第 ' + warnAt + ' 個小節的時值加總與拍號不符，已盡量推算', (raws[0] && raws[0][0] && raws[0][0].src && raws[0][0].src[0]) || null);
       const res = D.solve(its, target, true);
       return res ? res.values : large;
     };

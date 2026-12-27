@@ -115,6 +115,7 @@
     if (settings.sixKey === false) $('six-key').checked = false;
     if (settings.countIn === false) $('count-in').checked = false;
     if (settings.paperFit) $('paper-fit').value = settings.paperFit;
+    if (settings.paperBarno) $('paper-barno').value = settings.paperBarno;
     if (settings.paperAnnot) $('paper-annot').value = settings.paperAnnot;
     if (settings.paperPerLine != null) $('paper-per-line').value = settings.paperPerLine;
     if (settings.paperAll) $('paper-all').checked = true;
@@ -143,6 +144,7 @@
       brlMode: $('brl-mode').value,
       brfUpper: $('opt-brf-upper').checked,
       paperFit: $('paper-fit').value,
+      paperBarno: $('paper-barno').value,
       paperAnnot: $('paper-annot').value,
       paperPerLine: $('paper-per-line').value,
       paperAll: $('paper-all').checked,
@@ -479,6 +481,10 @@
       edits.push({ pos: off, del: m.length, ins: '' });
       return m;
     });
+    // 小節數：請 abcjs 留位置並畫出來，數字之後由 fixBarNumbers 換成和轉換訊息相同的編號
+    const barno = $('paper-barno').value;
+    const k = /^K:/m.exec(abc);
+    if (barno !== 'none' && k) edits.push({ pos: k.index, del: 0, ins: '%%barnumbers ' + (barno === 'line' ? 0 : 1) + '\n' });
     edits.sort((a, b) => a.pos - b.pos || a.del - b.del);
     // 依序複製原文片段、插入新文字；segs 記下每段原文在兩邊的起點
     let text = '';
@@ -626,16 +632,17 @@
         return best;
       };
       state.noteEls = [];
-      (vis.lines || []).forEach((line) =>
-        (line.staff || []).forEach((st) =>
+      (vis.lines || []).filter((line) => line.staff).forEach((line, li) =>
+        line.staff.forEach((st) =>
           (st.voices || []).forEach((v) =>
             v.forEach((el) => {
               if (el.el_type === 'note' && el.abselem)
-                state.noteEls.push({ start: paperMap(el.startChar), end: paperMap(el.endChar), id: idAt(disp.toOrig(el.startChar), disp.toOrig(el.endChar)), els: el.abselem.elemset || [] });
+                state.noteEls.push({ line: li, x: el.abselem.x, start: paperMap(el.startChar), end: paperMap(el.endChar), id: idAt(disp.toOrig(el.startChar), disp.toOrig(el.endChar)), els: el.abselem.elemset || [] });
             })
           )
         )
       );
+      if ($('paper-barno').value !== 'none' && state.score) fixBarNumbers(paper);
     } catch (e) {
       console.error(e);
       paper.textContent = '五線譜顯示失敗：' + e.message;
@@ -918,10 +925,24 @@
     }
   }
 
+  /**
+   * 訊息要跳到哪裡：有字元位置的（ABC、點字看不懂的地方）選那個字；
+   * 只知道第幾小節的（拍數不符等）選正在編輯的那一區的整個小節。對不到回傳 null。
+   */
+  function messageTarget(w) {
+    if (typeof w.pos === 'number') return { which: w.where === 'abc' ? 'abc' : 'brl', range: [w.pos, w.pos + 1] };
+    if (w.measure == null || !state.score) return null;
+    const which = state.lastSource === 'brl' ? 'brl' : 'abc';
+    const part = state.score.parts.concat(state.abcEnsemble || []).find((p) => p.id === w.part) || state.score.parts[0];
+    const m = part.measures[w.measure];
+    if (!m) return null;
+    const at = [].concat(...m.voices).map((ev) => ev.src && ev.src[which]).filter(Boolean);
+    return at.length ? { which, range: [Math.min(...at.map((r) => r[0])), Math.max(...at.map((r) => r[1]))] } : null;
+  }
   function showMessages(ws) {
     const ul = $('messages');
     // 內容沒變就不重畫，避免每打一個字報讀軟體就重念一次訊息
-    const key = JSON.stringify(ws.map((w) => [w.where, w.msg, w.pos]));
+    const key = JSON.stringify(ws.map((w) => [w.where, w.msg, w.pos, w.measure, w.part]));
     if (ul.dataset.key === key) return;
     ul.dataset.key = key;
     ul.innerHTML = '';
@@ -935,19 +956,25 @@
     for (const w of ws) {
       const li = document.createElement('li');
       li.className = 'warn';
-      li.textContent = ({ abc: '［ABC］', brl: '［點字］', xml: '［MusicXML］' }[w.where] || '') + w.msg;
-      if (typeof w.pos === 'number') {
+      const text = ({ abc: '［ABC］', brl: '［點字］', xml: '［MusicXML］' }[w.where] || '') + w.msg;
+      if (messageTarget(w)) {
+        // 整句都可以按；位置在按的時候才算（訊息沒變時清單不重畫，但前面的內容可能已經改過）
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.textContent = '跳到該處';
+        btn.className = 'jump';
+        const go = document.createElement('span');
+        go.textContent = '跳到該處';
+        btn.append(text + ' ', go);
         btn.addEventListener('click', () => {
-          const ta = w.where === 'abc' ? abcTA : brlTA;
+          const t = messageTarget(w);
+          if (!t) return;
+          const ta = t.which === 'abc' ? abcTA : brlTA;
           ta.focus();
-          ta.setSelectionRange(w.pos, w.pos + 1);
-          (w.where === 'abc' ? abcEd : brlEd).reveal(w.pos);
+          ta.setSelectionRange(t.range[0], t.range[1]);
+          (t.which === 'abc' ? abcEd : brlEd).reveal(t.range[0]);
         });
         li.appendChild(btn);
-      }
+      } else li.textContent = text;
       ul.appendChild(li);
     }
   }
@@ -1963,6 +1990,27 @@
     setTimeout(done, 1000);
   });
 
+  /**
+   * 五線譜上的小節數：abcjs 自己數的，遇到弱起拍、反覆記號拆開的小節會跟轉換訊息、點字的編號不同，
+   * 所以找每個數字後面的第一個音屬於哪一小節，換成我們的編號（拆開的後半和前面同號，不重複寫）。
+   */
+  function fixBarNumbers(paper) {
+    const numbers = MB.model.measureNumbers(state.score);
+    const byId = new Map();
+    for (const p of state.score.parts.concat(state.abcEnsemble || []))
+      p.measures.forEach((m, mi) => m.voices.forEach((v) => v.forEach((ev) => byId.set(ev.id, mi))));
+    paper.querySelectorAll('.abcjs-bar-number').forEach((t) => {
+      const li = /abcjs-l(\d+)/.exec(t.getAttribute('class'));
+      const x = parseFloat(t.getAttribute('x') || (t.querySelector('[x]') && t.querySelector('[x]').getAttribute('x')));
+      let next = null;
+      for (const n of state.noteEls) if (n.id && li && n.line === +li[1] && n.x > x - 1 && (!next || n.x < next.x)) next = n;
+      const mi = next ? byId.get(next.id) : undefined;
+      if (mi === undefined || (mi > 0 && numbers[mi] === numbers[mi - 1])) return t.remove();
+      (t.querySelector('tspan') || t).textContent = numbers[mi];
+      // 每行開頭的數字在譜號正上方，abcjs 放得太低會壓到高音譜號：往上移
+      if (!state.noteEls.some((n) => n.line === +li[1] && n.x < x)) t.setAttribute('transform', 'translate(-4,-7)');
+    });
+  }
   function rerenderPaper() {
     if (state.paperAbc == null) return;
     stopPlay();
@@ -1975,7 +2023,7 @@
       const paper = $('paper');
       if (state.paperHidden && paper.getClientRects().length && paper.clientWidth) rerenderPaper();
     }).observe($('paper'));
-  for (const id of ['paper-fit', 'paper-annot', 'paper-per-line', 'paper-all'])
+  for (const id of ['paper-fit', 'paper-barno', 'paper-annot', 'paper-per-line', 'paper-all'])
     $(id).addEventListener('change', () => {
       $('paper-per-line-wrap').hidden = $('paper-annot').value === 'none';
       saveSettings();

@@ -269,7 +269,7 @@
           const nm = mt || { num: 4, den: 4, symbol: null };
           if (v) {
             if (!meter) meter = nm;
-            setPending(v, 'meter', nm);
+            setPending(v, 'meter', nm, pos);
           } else meter = nm;
           break;
         }
@@ -294,7 +294,7 @@
           } else {
             // 還沒有任何音符時出現的 K:，視為整首曲子的調號
             if (k.key && voices.every((vv) => !vv.measures.length && (!vv.cur || vv.cur.voices.every((x) => !x.length)))) key = k.key;
-            if (k.key) setPending(v, 'key', k.key);
+            if (k.key) setPending(v, 'key', k.key, pos);
             if (k.clef) v.clef = k.clef;
           }
           break;
@@ -316,13 +316,13 @@
           break;
       }
     }
-    function setPending(v, what, val) {
+    function setPending(v, what, val, pos) {
       const m = v.cur;
       if (m && m.voices.every((vv) => vv.length === 0)) m[what] = val;
       else if (m) {
         if (what === 'key') v.pendingKey = val;
         else v.pendingMeter = val;
-        warn('調號或拍號在小節中途改變，已移到下一小節', null);
+        warn('調號或拍號在小節中途改變，已移到下一小節', pos);
       } else if (what === 'key') v.pendingKey = val;
       else v.pendingMeter = val;
     }
@@ -928,7 +928,7 @@
     const maxLen = Math.max(...chosen.map((v) => v.measures.length));
     chosen.forEach((v, idx) => {
       if (v.measures.length < maxLen) {
-        if (v.measures.length) warn('聲部 ' + v.id + ' 的小節數較少，已補上全休止', null);
+        if (v.measures.length) warn('聲部 ' + v.id + ' 的小節數較少，已補上全休止', v.lastEvent && v.lastEvent.src.abc ? v.lastEvent.src.abc[0] : null);
         while (v.measures.length < maxLen)
           v.measures.push({ voices: [[{ id: M.newId(), kind: 'rest', measureRest: true, value: 1, dots: 0, notes: [], src: {} }]], barline: 'single' });
       }

@@ -185,7 +185,10 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .messages li { padding: 6px 10px; border-radius: 6px; margin-top: 6px; }
 .messages li.warn { background: var(--warn-bg); color: var(--warn); }
 .messages li.ok { color: var(--muted); }
-.messages li button { margin-left: 8px; padding: 1px 8px; font-size: 0.85rem; }
+.messages li:has(> button.jump) { padding: 0; }
+.messages li button.jump { display: block; width: 100%; padding: 6px 10px; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.messages li button.jump span { margin-left: 6px; text-decoration: underline; font-size: 0.85rem; white-space: nowrap; }
+.messages li button.jump:hover { border-color: currentColor; }
 
 .settings summary, .help summary { cursor: pointer; font-weight: 600; }
 .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 20px; margin-top: 10px; }
