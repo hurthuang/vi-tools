@@ -1149,6 +1149,7 @@ wordsign、B&B 等）做往返測試，除了上述兩個發現以外全部正�
 - [站內搜尋（search.html）](docs/notes/site-search.md)：抓筆記本建索引（tools/build-search.mjs、data/notes.json、search-index.json）、使用者電腦每週更新、說明頁 h3 的 id 格式
 - [樂理及基礎和聲](docs/notes/music-theory.md)：樂理練習（music/theory.html）、四部和聲檢查（music/harmony.html）、點字樂譜的數字低音／級數分析／譜例方框（BANA Sec. 30、Par. 1.13）、文字轉點字的樂譜區塊、PDF 的 Wingdings 2 圈號；樂理運算以 music21 核對
 - [Word 算式轉換（docx-math.html）](docs/notes/docx-mathconv.md)：.docx 裡的 MathType、方程式 3.0 原地換成 Word 數學式，其他不動（docx-mathconv.js）
+- [樂譜接在後面](docs/notes/music-append.md)：文字辨識頁的樂譜辨識「接到音樂點字後面」，music/js/abc-append.js（只改 ABC 最後的終止線、沿用調號拍號、聲部對應、復原）；檢查 music/tests/append-test.js
 - [文字辨識頁（ocr.html）](docs/notes/ocr-page.md)：開圖檔、貼上截圖辨識成文字（ocr-web.js），接成段落、送到文字轉點字
 - [改念法（reading-fix.js）](docs/notes/reading-fix.md)：朗讀與音檔的念法（只改這一處／這份文件／我的念法字典、內建念法），Ctrl+M 記下待修正、F2 改念法，分段匯出逐句試聽、重建清單保留設定；中繼檔 meta.readings
 - [縮點對照頁（zh-tw-short.html）](docs/notes/zh-tw-short.md)：學習與查詢的頁籤、zh-tw-short.js、prn-core 的 `{ nvda: true }` 與 word／begword、8DotBraille.ttf

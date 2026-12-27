@@ -998,7 +998,7 @@
     if (e.data && e.data.type === 'sendToMusic' && e.origin === location.origin) {
       switchTo('frame-music');
       var mf = document.getElementById('frame-music');
-      var send = function () { try { mf.contentWindow.postMessage({ type: 'setMusicXml', xml: e.data.xml, name: e.data.name }, location.origin); } catch (ex) {} };
+      var send = function () { try { mf.contentWindow.postMessage({ type: 'setMusicXml', xml: e.data.xml, name: e.data.name, append: !!e.data.append }, location.origin); } catch (ex) {} };
       // 音樂點字第一次打開還在載入：等它載完再送
       if (mf.contentDocument && mf.contentDocument.readyState === 'complete' && mf.contentWindow.location.href !== 'about:blank') send();
       else mf.addEventListener('load', send, { once: true });

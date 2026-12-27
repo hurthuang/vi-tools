@@ -1544,7 +1544,7 @@
    * 匯入 MusicXML：所有聲部寫成一份多聲部 ABC（鋼琴雙手用 %%score 的大括號），
    * 轉點字的聲部由聲部選單決定（ABC 檔也一樣）。
    */
-  function importMusicXML(text, name) {
+  function readXmlParts(text) {
     const first = MB.parseMusicXML(text, { part: 0, _noMerge: true });
     const warnings = [];
     const parts = [];
@@ -1557,6 +1557,10 @@
     // 各聲部小節數對齊（不足的補全休止）
     const N = Math.max(...parts.map((q) => q.measures.length));
     for (const q of parts) while (q.measures.length < N) q.measures.push({ voices: [[{ id: MB.model.newId(), kind: 'rest', measureRest: true, value: 1, dots: 0, notes: [], src: {} }]], barline: 'single' });
+    return { first, parts, warnings };
+  }
+  function importMusicXML(text, name) {
+    const { first, parts, warnings } = readXmlParts(text);
     stopPlay();
     state.title = first.score.title || name.replace(/\.[^.]+$/, '');
     const score = first.parts.length > 1 ? Object.assign({}, first.score, { title: state.title, keyboard: false, ensemble: true, parts }) : Object.assign(first.score, { title: state.title });
@@ -1565,6 +1569,110 @@
     state.unit = null; // 自動選（名稱像旋律的聲部優先）
     convertFromAbc(tag(warnings, 'xml'));
   }
+
+  // ---------- 接在後面（文字辨識頁的樂譜辨識「接到音樂點字後面」；docs/notes/music-append.md） ----------
+  const ap = { before: null, after: null };
+  function apBar(msg, undo) {
+    $('ap-bar').hidden = false;
+    $('ap-undo').hidden = !undo;
+    $('ap-msg').textContent = msg;
+  }
+  /** 換掉整份 ABC，留在瀏覽器的復原清單裡（Ctrl+Z 一次就回到接之前）。 */
+  function replaceAbc(text) {
+    abcTA.focus();
+    abcTA.select();
+    if (!document.execCommand('insertText', false, text) || abcTA.value !== text) abcTA.value = text;
+    clearTimeout(timer); // 上面的輸入事件排的轉換：由呼叫的人馬上轉
+  }
+  function appendMusicXML(text, name) {
+    if (!MB.append.hasNotes(abcTA.value) || MB.samples.some((s) => s.abc === abcTA.value)) {
+      importMusicXML(text, name);
+      ap.before = ap.after = null;
+      apBar('原本沒有譜（或只是範例），這一段直接當成開頭。', false);
+      abcTA.focus();
+      abcTA.setSelectionRange(0, 0);
+      return;
+    }
+    const x = readXmlParts(text);
+    const seg = Object.assign({ parts: x.parts }, MB.append.xmlHas(text));
+    const info = MB.append.info(abcTA.value, seg);
+    const go = (opt) => {
+      const before = abcTA.value;
+      const r = MB.append.abc(before, seg, opt);
+      stopPlay();
+      replaceAbc(r.abc);
+      $('sample').value = '';
+      ap.before = before;
+      ap.after = r.abc;
+      const notes = r.notes.slice();
+      if (info.meterKept) notes.unshift('辨識的拍號是 ' + info.meterKept.neu + '，沿用原本的 ' + info.meterKept.old);
+      convertFromAbc(tag(x.warnings, 'xml'));
+      abcTA.setSelectionRange(r.at, r.at);
+      abcEd.reveal(r.at);
+      apBar('接上第 ' + r.from + (r.to > r.from ? '～' + r.to : '') + ' 小節，請對照原圖檢查。' + (notes.length ? notes.join('；') + '。' : ''), true);
+    };
+    if (info.key || info.meter || info.askParts) apAsk(info, go);
+    else go({});
+  }
+  /** 調號、拍號、聲部數跟前面不同：問要怎麼接。 */
+  function apAsk(info, go) {
+    const box = $('ap-q');
+    box.textContent = '';
+    const radios = (id, legend, opts) => {
+      const f = document.createElement('fieldset');
+      f.innerHTML = '<legend></legend>';
+      f.firstChild.textContent = legend;
+      opts.forEach(([v, label], i) => {
+        const l = document.createElement('label');
+        const r = document.createElement('input');
+        r.type = 'radio';
+        r.name = id;
+        r.value = v;
+        r.checked = !i;
+        l.append(r, ' ' + label);
+        f.appendChild(l);
+      });
+      box.appendChild(f);
+    };
+    if (info.key) radios('ap-key', '調號跟前面不同', [['old', '沿用原本的 ' + info.key.old + '（辨識錯了）'], ['new', '從這裡轉調，改成 ' + info.key.neu]]);
+    if (info.meter) radios('ap-meter', '拍號跟前面不同（符合 ' + info.meter.old + ' 的有 ' + info.meter.fitOld + ' 小節，符合 ' + info.meter.neu + ' 的有 ' + info.meter.fitNew + ' 小節）', [['old', '沿用原本的 ' + info.meter.old], ['new', '從這裡改成 ' + info.meter.neu]]);
+    if (info.askParts) {
+      const f = document.createElement('fieldset');
+      f.innerHTML = '<legend></legend>';
+      f.firstChild.textContent = '聲部數不同：原本 ' + info.oldParts.length + ' 個，這一段 ' + info.newParts.length + ' 個';
+      info.oldParts.forEach((o, i) => {
+        const l = document.createElement('label');
+        const s = document.createElement('select');
+        s.className = 'ap-part';
+        info.newParts.forEach((p, k) => s.add(new Option('接這一段的' + p, k)));
+        s.add(new Option('補全休止', -1));
+        s.value = i < info.newParts.length ? i : -1;
+        l.append(o + '：', s);
+        f.appendChild(l);
+      });
+      box.appendChild(f);
+    }
+    const d = $('ap-dlg');
+    d.returnValue = '';
+    d.onclose = () => {
+      if (d.returnValue !== 'ok') return apBar('沒有接上，樂譜沒有改變。', false);
+      const pick = (n) => (box.querySelector('input[name="' + n + '"]:checked') || { value: 'old' }).value;
+      const sels = [...box.querySelectorAll('.ap-part')];
+      go({ key: pick('ap-key'), meter: pick('ap-meter'), map: sels.length ? sels.map((s) => +s.value) : undefined });
+    };
+    d.showModal();
+  }
+  $('ap-undo').addEventListener('click', () => {
+    if (ap.before == null || abcTA.value !== ap.after) return;
+    stopPlay();
+    replaceAbc(ap.before);
+    convertFromAbc();
+    apBar('已復原成接上之前的樂譜。', false);
+  });
+  // 接上之後又改過：按鈕會把改的也丟掉，收起來（Ctrl+Z 還是可以一步一步復原）
+  abcTA.addEventListener('input', () => { if (abcTA.value !== ap.after) $('ap-undo').hidden = true; });
+  brlTA.addEventListener('input', () => ($('ap-undo').hidden = true));
+
   // ---------- 中繼檔（版面整理存的 .vtdoc.html）的譜例（docs/notes/vtdoc.md 3.7） ----------
   //   開啟：列出 figure.vt-score，一次編一塊；左上看原卷裁圖，照常用 ABC／點字編輯。
   //   讀：有 ABC 原文、而且它記的 MusicXML 雜湊跟現在的 MusicXML 一樣（沒被別的工具改過）→ 照 ABC 開；
@@ -1715,7 +1823,9 @@
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || e.data.type !== 'setMusicXml' || typeof e.data.xml !== 'string') return;
     try {
-      importMusicXML(e.data.xml, e.data.name || '辨識的樂譜.musicxml');
+      window.focus();
+      $('ap-bar').hidden = true;
+      (e.data.append ? appendMusicXML : importMusicXML)(e.data.xml, e.data.name || '辨識的樂譜.musicxml');
     } catch (err) {
       console.error(err);
       showMessages([{ msg: '無法讀取 MusicXML：' + err.message, where: 'xml' }]);

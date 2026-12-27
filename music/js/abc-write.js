@@ -9,7 +9,7 @@
   const ACC = { sharp: '^', dsharp: '^^', flat: '_', dflat: '__', natural: '=' };
   // 斷奏用簡寫「.」：abcjs 不認得 !staccato!，會畫不出來
   const ARTIC = { arpeggio: '!arpeggio!', staccato: '.', staccatissimo: '!wedge!', accent: '!accent!', tenuto: '!tenuto!', fermata: '!fermata!', breath: '!breath!', caesura: '!breath!' }; // abcjs 沒有 caesura，用換氣記號顯示
-  const UNIT = M.TPW / 8; // L:1/8
+  let UNIT = M.TPW / 8; // L:1/8（toAbc 的 options.unit 可以改：接在別的 ABC 後面時，要跟它的 L: 一樣）
   const ORN = { trill: '!trill!', mordent: '!lowermordent!', uppermordent: '!uppermordent!', turn: '!turn!', invertedturn: '!invertedturn!' };
   const fingerDeco = (n) => (n.finger ? n.finger.split('').map((f) => '!' + f + '!').join('') : '');
   // ABC 標準的反覆裝飾記號（abcjs 會畫在正確位置）
@@ -112,6 +112,7 @@
    */
   function toAbc(score, options) {
     const opts = Object.assign({ measuresPerLine: 4 }, options || {});
+    UNIT = opts.unit || M.TPW / 8;
     const annot = opts.annot;
     let out = '';
     const map = [];
@@ -127,7 +128,7 @@
     add('T:' + (score.title || '') + '\n');
     if (score.composer) add('C:' + score.composer + '\n');
     add('M:' + meterStr(m0.meter || { num: 4, den: 4 }) + '\n');
-    add('L:1/8\n');
+    add('L:' + UNIT / gcd(UNIT, M.TPW) + '/' + M.TPW / gcd(UNIT, M.TPW) + '\n');
     if (score.firstNumber != null && score.firstNumber !== 1) add('%%setbarnb ' + score.firstNumber + '\n');
     if (score.tempo || score.tempoText) add('Q:' + [score.tempoText ? '"' + score.tempoText + '"' : '', score.tempo ? tempoStr(score.tempo) : ''].filter(Boolean).join(' ') + '\n');
     // 全部聲部（score.ensemble）：每個聲部一行譜表，同一個 group（鋼琴雙手）用大括號

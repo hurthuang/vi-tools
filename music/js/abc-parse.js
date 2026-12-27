@@ -981,7 +981,7 @@
       for (const u of units) if (u.keyboard && (u === unit || !u.voices.some((v) => chosen.includes(v)))) u.voices.forEach((v) => (partOf(v).group = u.key));
       ensemble = used.map(partOf);
     }
-    return { score, warnings, ensemble, units: units.map((u) => ({ key: u.key, label: u.label })), unit: unit.key };
+    return { score, warnings, ensemble, units: units.map((u) => ({ key: u.key, label: u.label })), unit: unit.key, unitTicks: unitTicks() };
   }
 
   function markMeasureRests(part) {

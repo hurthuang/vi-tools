@@ -245,6 +245,12 @@ window.addEventListener('message', e => { if (e.data && e.data.type === 'setThem
           b.setAttribute('aria-label', '圖 ' + s.n + ' ' + ENGINE[s.engine] + ' 的結果送到音樂點字');
           b.addEventListener('click', () => window.parent.postMessage({ type: 'sendToMusic', xml: s.xml, name }, location.origin));
           li.appendChild(b);
+          const c = document.createElement('button');
+          c.type = 'button';
+          c.textContent = '接到音樂點字後面';
+          c.setAttribute('aria-label', '圖 ' + s.n + ' ' + ENGINE[s.engine] + ' 的結果接到音樂點字後面');
+          c.addEventListener('click', () => window.parent.postMessage({ type: 'sendToMusic', xml: s.xml, name, append: true }, location.origin));
+          li.appendChild(c);
         }
         const d = document.createElement('button');
         d.type = 'button'; d.className = 'ghost';
@@ -426,7 +432,7 @@ window.addEventListener('message', e => { if (e.data && e.data.type === 'setThem
         const add = parts.map(p => p.text).join('\n');
         o.value = o.value ? o.value.replace(/\s+$/, '') + '\n' + add : add;
         drawScores();
-        st('辨識完成：' + parts.length + ' 段譜例（' + parts.reduce((a, p) => a + p.sec, 0).toFixed(1) + ' 秒）。兩種辨識方式的結果在右邊校對框下面的清單，挑比較像原圖的「送到音樂點字」再對照修改。');
+        st('辨識完成：' + parts.length + ' 段譜例（' + parts.reduce((a, p) => a + p.sec, 0).toFixed(1) + ' 秒）。兩種辨識方式的結果在右邊校對框下面的清單，挑比較像原圖的「送到音樂點字」再對照修改；同一首曲子的下一段按「接到音樂點字後面」。');
         return;
       }
       if (math) {   // 算式：一張圖一行，不加標題（數學點字一行一個）

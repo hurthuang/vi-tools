@@ -45,6 +45,18 @@
       <img id="vt-img" alt="" style="max-width:100%;max-height:40vh;background:#fff;border:1px solid var(--border,#ccc)"></figure>
   </section>
 
+  <div id="ap-bar" hidden style="margin:10px 16px;padding:8px 14px;border:1px solid var(--border,#ccc);border-radius:8px;display:flow-root">
+    <span id="ap-msg" role="status" aria-live="polite"></span>
+    <button type="button" id="ap-undo">復原（拿掉剛才接上的）</button>
+  </div>
+  <dialog id="ap-dlg" aria-labelledby="ap-h" style="max-width:min(92vw,560px);border-radius:8px">
+    <form method="dialog">
+      <h2 id="ap-h" style="margin:0 0 8px;font-size:1.15rem">接在後面：請選擇怎麼接</h2>
+      <div id="ap-q"></div>
+      <p style="margin:12px 0 0"><button value="ok">接上去</button> <button type="button" id="ap-no" onclick="document.getElementById('ap-dlg').close('')">取消</button></p>
+    </form>
+  </dialog>
+
   <main>
     <div class="editors">
       <section class="pane" aria-labelledby="h-abc">
@@ -324,10 +336,11 @@
   <script src="js/model.js?v=64"></script>
   <script src="js/sound.js?v=1"></script>
   <script src="js/durations.js?v=64"></script>
-  <script src="js/abc-parse.js?v=64"></script>
+  <script src="js/abc-parse.js?v=65"></script>
   <script src="js/braille-write.js?v=64"></script>
   <script src="js/braille-parse.js?v=64"></script>
-  <script src="js/abc-write.js?v=64"></script>
+  <script src="js/abc-write.js?v=65"></script>
+  <script src="js/abc-append.js?v=1"></script>
   <script src="js/annotate.js?v=64"></script>
   <script src="js/dualview.js?v=64"></script>
   <script src="js/xml.js?v=64"></script>
@@ -343,6 +356,6 @@
   <script src="../voice-settings.js"></script>
   <script src="../speech-block.js"></script>
   <script src="../vtdoc.js"></script>
-  <script src="js/app.js?v=68"></script>
+  <script src="js/app.js?v=69"></script>
 </body>
 </html>
