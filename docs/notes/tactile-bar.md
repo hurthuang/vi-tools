@@ -27,6 +27,7 @@
 - 頁面 `pg.bars = [{ id, data, unit, cat, step, max, dir, fill, grid, values, sign }]`：存進 .tactile（`pages[].bars`）、自動備份、復原快照。縱軸刪掉的不算（`liveBcs`）。
 - 沒有答案清單、題號：標題預設「長條圖」，產生時可以改（例：第1題 各班人數）。
 - 改內容：同坐標平面，用舊設定算預設位置的原點，跟現在差多少就搬多少。
+- 對話框排法見 tactile-coord.md「對話框整理」。
 - 對話框記住方向、填色、格線、標數值、數字記號（localStorage `tactile-bar-opts`），資料、單位不記。
 
 ## 檢查

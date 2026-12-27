@@ -14,9 +14,9 @@
 - `clock-gen.js`（`window.ClockGen`，node 也能 require）：`parseTime`／`parseTimes`（3:00、3：05、3點、3點整、2點半、10點25分、15:40、全形數字、「空白」= null）、`timeText`（3點整、2點半、10點25分；`parseTime` 讀得回來，改時間對話框預先填它）、`fitRadius`、`build`、`hands`、`locate`、`retime`、`clockOf`。
 - 物件帶 `tag`：`clk:<id>:face|tick|hand|hub`，數字標籤 `clk:<id>:num`。`cloneObj` 與存檔的標籤會帶 `tag`。
 - 頁面 `pg.clocks = [{ id, time: {h,m}|null, ticks, nums, sign, ans }]`：存進 .tactile（`pages[].clocks`）、自動備份、復原快照。外圈（face）被刪掉的不算（`liveClocks`）。
-- **改時間**：`ClockGen.retime` 從外圈的外框算中心、半徑，拿掉 hand／hub 重畫，所以搬過、縮放過也對。一頁好幾個時鐘時，用選取的項目的 tag 找；沒選就改第一個。標題寫著舊答案（`ans` 勾著）就換成新答案；這次的復原快照多存標題（一般的復原不動標題）。
+- **改內容**（2026-12-27 由「改時間」擴充）：可以改時間、刻度、數字、數字記號、大小、標題寫答案。只改時間時走 `retime`（手改過的刻度、數字留著），其他選項有變才用 `build` 整個鐘面重畫；大小預設「不變」（照外圈現在的半徑），換大小時中心不動、放不下才往裡移。`ClockGen.retime` 從外圈的外框算中心、半徑，拿掉 hand／hub 重畫，所以搬過、縮放過也對。一頁好幾個時鐘時，用選取的項目的 tag 找；沒選就改第一個。標題寫著舊答案（`ans` 勾著）就換成新答案；這次的復原快照多存標題（一般的復原不動標題）。
 - 「新的頁面」插在目前這頁後面；只有一開始那張沒動過的空白頁時取代它（同開啟檔案）。空白鐘面標題「鐘面」、不佔題號。題號預設接在已有的「第N題」最大號後面。
-- 對話框是 `<dialog>`：時間欄 Enter 產生、Shift+Enter 換行；開著時全域快速鍵（方向鍵、Delete、Ctrl+Z）不處理。選項存 localStorage `tactile-clock-opts`。
+- 對話框是 `<dialog>`：時間一行一個、Ctrl+Enter 送出（2026-12-27 前是 Enter）；開著時全域快速鍵（方向鍵、Delete、Ctrl+Z）不處理。選項存 localStorage `tactile-clock-opts`。
 - 答案清單：`<檔名>-答案.txt`（UTF-8 BOM、CRLF），每行「第 N 頁　標題：答案」，空白鐘面不列。
 
 ## 檢查

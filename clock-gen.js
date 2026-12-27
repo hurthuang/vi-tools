@@ -117,7 +117,7 @@
   // 物件屬於哪個時鐘（沒有就 null）
   const clockOf = o => { const m = /^clk:([^:]+):/.exec((o && o.tag) || ''); return m ? m[1] : null; };
 
-  const api = { parseTime, parseTimes, timeText, fitRadius, build, hands, locate, retime, clockOf, BASE_R };
+  const api = { parseTime, parseTimes, timeText, fitRadius, build, hands, locate, retime, clockOf, BASE_R, LABEL_ROOM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClockGen = api;
 })(typeof window !== 'undefined' ? window : globalThis);

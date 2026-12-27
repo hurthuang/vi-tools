@@ -20,7 +20,7 @@
 - 物件與標籤帶 `tag`：`nl:<id>:axis:l`（左端，起點就是 x0）、`axis`、`axis:r`（右端箭頭，尖端是 x1＋10）、`tick:<k>`、`num`、`mark`、`no`。`locate` 從左端和右端算位置，空心圈蓋掉頭尾刻度時也找得到。
 - 頁面 `pg.numlines = [{ id, from, to, step, marks, every, mixed, reduce, sign, jumpLabels, ans }]`（from／to／step／marks 是輸入的文字）：存進 .tactile（`pages[].numlines`）、自動備份、復原快照。左端被刪掉的不算（`liveNls`）。
 - **改內容**：剝掉這條的所有物件與標籤，照原來的 x0、x1、y 整條重畫（改了範圍長度也不變），題號標籤照舊；標題寫著舊答案就換新的；快照多存標題。
-- 對話框 `#nlDlg`：新的數線一行一題、Ctrl+Enter 產生；改內容時 Enter 重畫。選項存 localStorage `tactile-numline-opts`。id 用時鐘的 `newClockId`，題號 `nextQuestionNo` 共用。
+- 對話框 `#nlDlg`：一行一題（標記通常很短，不跟坐標一樣用空行換題）、範圍一定自己填；建立、改內容都是 Ctrl+Enter 送出（2026-12-27）。改內容可以改「標題寫上答案」：一頁好幾條時標題的答案是接在一起的，整串一起換（`swapAnswer`），對不起來就只換這一條。選項存 localStorage `tactile-numline-opts`。id 用時鐘的 `newClockId`，題號 `nextQuestionNo` 共用。
 - 答案清單跟時鐘共用（`exportClockAnswers`，時鐘、數線一起列）。
 
 ## 檢查
