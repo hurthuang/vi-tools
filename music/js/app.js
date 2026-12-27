@@ -337,6 +337,7 @@
       (score.keyboard ? '鋼琴雙手' : '單聲部') + '・' + nMeasures + ' 小節';
     state.paperAbc = abcText;
     $('paper-all-wrap').hidden = !ensembleScore();
+    $('btn-voices').hidden = (state.abcEnsemble || score.parts).length < 2;
     renderPaper(abcText);
     showMessages(warnings);
     renderMarks(marksScore());
@@ -1599,9 +1600,11 @@
 
   // ---------- 接在後面（文字辨識頁的樂譜辨識「接到音樂點字後面」；docs/notes/music-append.md） ----------
   const ap = { before: null, after: null };
-  function apBar(msg, undo) {
+  const AP_UNDO = $('ap-undo').textContent;
+  function apBar(msg, undo, undoText) {
     $('ap-bar').hidden = false;
     $('ap-undo').hidden = !undo;
+    if (undo) $('ap-undo').textContent = undoText || AP_UNDO;
     $('ap-msg').textContent = msg;
   }
   /** 換掉整份 ABC，留在瀏覽器的復原清單裡（Ctrl+Z 一次就回到接之前）。 */
@@ -1694,7 +1697,30 @@
     stopPlay();
     replaceAbc(ap.before);
     convertFromAbc();
-    apBar('已復原成接上之前的樂譜。', false);
+    apBar('已復原。', false);
+  });
+  // 整理聲部：同一部集中在一起（abc-voices.js；docs/notes/music-append.md）
+  $('btn-voices').addEventListener('click', () => {
+    const before = abcTA.value;
+    const r = MB.groupVoices(before, abcTA.selectionStart);
+    if (r.state !== 'done')
+      return apBar(
+        {
+          same: '每個聲部本來就集中在一起，不用整理。',
+          single: '只有一個聲部，不用整理。',
+          mixed: 'ABC 裡有同一行換聲部的寫法（行中間的 [V:…]），沒辦法整行搬動，樂譜沒有改變。',
+          fail: '搬動後樂譜內容會跟原本不同，所以沒有整理，樂譜沒有改變。',
+        }[r.state],
+        false
+      );
+    stopPlay();
+    replaceAbc(r.abc);
+    ap.before = before;
+    ap.after = r.abc;
+    convertFromAbc();
+    abcTA.setSelectionRange(r.caret, r.caret);
+    abcEd.reveal(r.caret);
+    apBar('已把 ' + r.voices + ' 個聲部各自集中在一起，音符沒有改變。', true, '復原（回到整理之前）');
   });
   // 接上之後又改過：按鈕會把改的也丟掉，收起來（Ctrl+Z 還是可以一步一步復原）
   abcTA.addEventListener('input', () => { if (abcTA.value !== ap.after) $('ap-undo').hidden = true; });

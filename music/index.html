@@ -63,6 +63,9 @@
         <div class="pane-head">
           <h2 id="h-abc">ABC 記譜</h2>
           <span class="hint" id="abc-status"></span>
+          <div class="pane-tools">
+            <button type="button" id="btn-voices" hidden title="同一個聲部分好幾段寫時，把同一部集中在一起；只搬動整行，不改音符，Ctrl+Z 可以復原">整理聲部</button>
+          </div>
         </div>
         <div class="editor" id="abc-editor">
           <div class="backdrop" aria-hidden="true"></div>
@@ -348,6 +351,7 @@
   <script src="js/braille-parse.js?v=65"></script>
   <script src="js/abc-write.js?v=65"></script>
   <script src="js/abc-append.js?v=1"></script>
+  <script src="js/abc-voices.js?v=1"></script>
   <script src="js/annotate.js?v=64"></script>
   <script src="js/dualview.js?v=64"></script>
   <script src="js/xml.js?v=64"></script>
@@ -363,6 +367,6 @@
   <script src="../voice-settings.js"></script>
   <script src="../speech-block.js"></script>
   <script src="../vtdoc.js"></script>
-  <script src="js/app.js?v=70"></script>
+  <script src="js/app.js?v=71"></script>
 </body>
 </html>
