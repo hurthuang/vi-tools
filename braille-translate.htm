@@ -392,6 +392,8 @@
         /* 手動修正 → 橘紅色（與 Nemeth 互換） */
         .token-group.zh-edited { background-color: #fbe9e7 !important; border-color: #ff5722 !important; }
         .token-group.zh-edited .token-braille { color: #bf360c !important; border-color: #ff5722 !important; }
+        .num-clickable { cursor: pointer; }
+        .num-clickable:hover { outline: 2px solid #1565c0; border-radius: 3px; }
         .token-group.zh-edited .token-text { color: #e64a19; border-color: #ffccbc; }
         .token-group.zh-edited .token-zhuyin { color: #bf360c !important; border-color: #ff5722 !important; }
         html[data-theme="dark"] .token-group.zh-edited { background-color: rgba(191,54,12,.18) !important; border-color: #e64a19 !important; }
@@ -569,6 +571,7 @@
 <script src="build-no-tables-utf32.js"></script>
 <script src="mcbopomofo-service.js" async onload="window._onMcBLoad && _onMcBLoad()"></script>
 <script src="io-sync.js"></script>
+<script src="bt-num-edit.js"></script>
 </head>
 <body>
     <div class="header">
@@ -743,6 +746,8 @@
             <label for="output-text">點字輸出：</label>
             <textarea id="output-text" readonly spellcheck="false" aria-label="點字輸出結果"></textarea>
             <p id="output-warn" class="output-warn" role="status" hidden></p>
+            <p id="num-edit-stale" class="output-warn" role="status" hidden></p>
+            <p id="num-edit-msg" class="sr-only" role="status"></p>
         </div>
     </div>
 
@@ -851,7 +856,7 @@
     <div class="parallel-container" tabindex="0" role="region" aria-label="雙視校對區">
         <div class="parallel-title" aria-hidden="true">
             雙視校對區
-            <span style="font-weight:normal;font-size:0.78em;color:#888;margin-left:10px;">可直接點擊注音格修改轉換結果</span>
+            <span style="font-weight:normal;font-size:0.78em;color:#888;margin-left:10px;">可直接點擊注音格，或數字、算式的點字格修改轉換結果（游標在數字、算式上按 F2 也可以）</span>
         </div>
         <div class="diff-legend" aria-hidden="true">
             <span><span class="legend-dot" style="background:#f1f8e9;border:1px solid #a5d6a7;"></span> 規則轉換</span>
@@ -3038,7 +3043,8 @@ function btSaveSession() {
         savedAt:   new Date().toISOString(),
         inputText: document.getElementById('input-text').value,
         settings:  _btCollectSettings(),
-        zhEdits:   [..._btZhEdits.entries()]
+        zhEdits:   [..._btZhEdits.entries()],
+        numEdits:  vitoolsNumEdit.save()
     };
     try { localStorage.setItem(_BT_SESSION_KEY, JSON.stringify(data)); } catch(e) {}
 }
@@ -3071,6 +3077,7 @@ function btLoadSessionData(data) {
     _btZhEdits.clear();
     if (Array.isArray(data.zhEdits)) data.zhEdits.forEach(([k, v]) => _btZhEdits.set(k, v));
     _btZhEditsVersion++;
+    vitoolsNumEdit.load(data.numEdits);   // 舊存檔沒有：清空
     render();
 }
 
@@ -3644,6 +3651,7 @@ function render() {
         }
         charOffset += inputLines[li].length;
     }
+    vitoolsNumEdit.apply(tokens, input);   // 數字、算式手動改的點字（bt-num-edit.js）
 
     outArea.className = isAscii ? 'font-ascii' : 'font-unicode';
 
@@ -4926,7 +4934,7 @@ function renderParallelView(tokens) {
     if (legendEl) legendEl.style.display = highlightCon ? '' : 'none';
     // 動態顯示 Nemeth / 手動修正 legend（有對應 token 時顯示）
     const hasNemeth   = tokens.some(t => t.isNemeth || (isNemethMode() && t.isNumber));
-    const hasZhEdited = tokens.some(t => t.isZhChar && t.ctxKey && _btZhEdits.has(t.ctxKey));
+    const hasZhEdited = tokens.some(t => t.numEdited || (t.isZhChar && t.ctxKey && _btZhEdits.has(t.ctxKey)));
     const nemethLeg = document.getElementById('nemeth-legend');
     const zhEdLeg   = document.getElementById('zh-edited-legend');
     if (nemethLeg)  nemethLeg.style.display  = hasNemeth   ? '' : 'none';
@@ -4983,10 +4991,10 @@ function renderParallelView(tokens) {
         if (t.isCustom)  cls += ' custom-rule';
         if (highlightCon && t.isContraction) cls += ' is-contraction';
         if (t.isNemeth || (isNemethMode() && t.isNumber)) cls += ' is-nemeth';
-        if (t.isZhChar && t.ctxKey && _btZhEdits.has(t.ctxKey)) cls += ' zh-edited';
+        if (t.numEdited || (t.isZhChar && t.ctxKey && _btZhEdits.has(t.ctxKey))) cls += ' zh-edited';
         g.className = cls;
         const brlCls = 'token-braille ' + (isAscii ? 'font-ascii' : 'font-unicode')
-                     + (t.isZhChar ? ' zh-clickable' : '');
+                     + (t.isZhChar ? ' zh-clickable' : '') + (t.numAll ? ' num-clickable' : '');
         const brlAttrs = t.isZhChar
             ? ` data-ctxkey="${escHtml(t.ctxKey)}" data-orig="${escHtml(t._origBraille||t.braille)}" data-char="${escHtml(t.text)}" title="點擊修正「${escHtml(t.text)}」點字"`
             : '';
@@ -5017,6 +5025,12 @@ function renderParallelView(tokens) {
                 e.stopPropagation();
                 _openZhBpmfEditor(this);
             });
+        }
+
+        if (t.numAll) {
+            const nb = g.querySelector('.num-clickable');
+            nb.title = `點擊修正「${t.isMath ? t.text.slice(2, -2).trim() : t.text}」點字（游標在原文時按 F2）`;
+            nb.addEventListener('click', e => { e.stopPropagation(); vitoolsNumEdit.open(t, nb); });
         }
 
         if (t.isLgPunct) {
@@ -5505,7 +5519,7 @@ function _btSyncBuild(renderTokens, resultUnicode) {
                 for (let k = s0; k < s1 && k < raw.length; k++) if (raw[k] >= 0) { if (a < 0) a = raw[k]; b = raw[k]; }
                 s0 = a; s1 = b + 1;
             }
-            if (s0 >= 0) map.push({ o0: o, o1: o + len, s0, s1 });
+            if (s0 >= 0) map.push({ o0: o, o1: o + len, s0, s1, t: rt });
         }
         o += len;
     }
@@ -5857,6 +5871,7 @@ function btVtdocOpen(html, name, opt) {
     document.getElementById('input-text').value = t.text;
     _btZhEdits.clear();
     _btZhEditsVersion++;
+    vitoolsNumEdit.load(null);
     render();
     if (!mcbReady) {  // 注音引擎還在載入：讀音等它好了再套
         _btVtdocBar(_btVtdocHead(v, name) + '，注音引擎載入中，讀音稍後套用…');
@@ -5922,7 +5937,8 @@ function btVtdocSave() {
         if (!bpmf) { skipped++; return null; }
         return bpmf;
     });
-    const note = `文字 ${r.changed} 行修改、${r.added} 行新增、${r.removed} 行刪除；讀音 ${nRead} 個`;
+    const nMath = vitoolsNumEdit.toVtdoc(v);   // 算式手改的點字 → data-brl
+    const note = `文字 ${r.changed} 行修改、${r.added} 行新增、${r.removed} 行刪除；讀音 ${nRead} 個` + (nMath.math ? `；算式點字 ${nMath.math} 個` : '');
     const html = vitoolsVtdoc.serialize(v, '文字轉點字', note);
     _btVtdoc.t = _btVtdocText(v);   // 之後再存，以現在的內容為準
     const fname = /\.vtdoc\.html?$/i.test(name) ? name : name.replace(/\.html?$/i, '') + '.vtdoc.html';
@@ -5932,6 +5948,7 @@ function btVtdocSave() {
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     _btVtdocBar(`已存回 ${fname}：${note}` + (skipped ? `（${skipped} 個點字修正不是注音，沒有寫回）` : '') +
+        (nMath.skipped + nMath.plain ? `。數字、算式的點字修正有 ${nMath.skipped + nMath.plain} 處沒有存進中繼檔（一般文字的數字，或同樣的算式只改其中幾處），要留著請另外「匯出存檔」` : '') +
         (r.tableKept ? `。表格改寫的條列文字有 ${r.tableKept} 行改過或刪掉，沒有存回（表格要到版面整理改）` : '') + '。');
 }
 
