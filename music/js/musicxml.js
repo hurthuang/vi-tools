@@ -969,8 +969,36 @@
     if (MB.markMeasureRests) out.forEach(MB.markMeasureRests);
     M.markSplitMeasures(score);
     M.syncNav(score);
+    if (/<software>\s*homr\b/i.test(text)) out.forEach(slursToTies);
     M.resolveAlters(score);
     return { score, warnings, parts: partInfo, partIndex: pi };
+  }
+
+  /**
+   * 樂譜辨識引擎 homr 不分連結線和圓滑線，一律寫成圓滑線：兩端是相鄰、音高相同的音時就是連結線
+   * （有斷奏、持續音記號的是同音圓滑奏，不改）。其他軟體的檔案分得清楚，不套用。
+   */
+  function slursToTies(part) {
+    const count = Math.max(0, ...part.measures.map((m) => m.voices.length));
+    const same = (a, b) =>
+      a.length > 0 && a.length === b.length && a.every((n) => b.some((k) => k.step === n.step && k.octave === n.octave && (k._actualAlter || 0) === (n._actualAlter || 0)));
+    const portato = (ev) => (ev.articulations || []).some((x) => x === 'staccato' || x === 'tenuto');
+    for (let v = 0; v < count; v++) {
+      const list = [].concat(...part.measures.map((m) => m.voices[v] || []));
+      const open = [];
+      list.forEach((ev, i) => {
+        for (let k = ev.slurEnd || 0; k > 0; k--) {
+          const j = open.pop();
+          if (j !== i - 1) continue;
+          const a = list[j];
+          if (!same(a.notes, ev.notes) || portato(a) || portato(ev)) continue;
+          a.notes.forEach((n) => (n.tie = true));
+          if (!--a.slurStart) delete a.slurStart;
+          if (!--ev.slurEnd) delete ev.slurEnd;
+        }
+        for (let k = ev.slurStart || 0; k > 0; k--) open.push(i);
+      });
+    }
   }
 
   /**
