@@ -832,5 +832,10 @@ CASES.push(
  { "latex": "\\overset{\\rightharpoonup}{AB}", "brl": "⠐⠠⠁⠠⠃⠣⠫⠒⠒⠈⠕⠻" },
  { "latex": "\\overset{\\rightharpoonup}{AP}=\\frac{1}{3}\\overset{\\rightharpoonup}{AB}", "brl": "⠐⠠⠁⠠⠏⠣⠫⠒⠒⠈⠕⠻⠀⠨⠅⠀⠹⠂⠌⠒⠼⠐⠠⠁⠠⠃⠣⠫⠒⠒⠈⠕⠻" },
  { "latex": "\\theta_{1}^{\\circ}", "brl": "⠨⠹⠰⠂⠘⠨⠡" },
- { "latex": "\\underset{x}{\\lim}", "brl": "⠐⠇⠊⠍⠩⠭⠻" }
+ { "latex": "\\underset{x}{\\lim}", "brl": "⠐⠇⠊⠍⠩⠭⠻" },
+ // 冒號：Nemeth 2022 Example 3-30、8-46～8-49
+ { "latex": "7:00", "brl": "⠼⠶⠸⠒⠼⠴⠴" },
+ { "latex": "2:30+1:15=3:45", "brl": "⠼⠆⠸⠒⠼⠒⠴⠬⠂⠸⠒⠼⠂⠢⠀⠨⠅⠀⠼⠒⠸⠒⠼⠲⠢" },
+ { "latex": "f:(x,y)", "brl": "⠋⠸⠒⠷⠭⠠⠀⠽⠾" },
+ { "latex": "2\\ratio 1", "brl": "⠼⠆⠀⠐⠂⠀⠼⠂" }
 );

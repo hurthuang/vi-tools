@@ -1135,6 +1135,7 @@ const _NEMETH_LOW = new Set(Object.values(NEMETH_DIGIT));
 const NEMETH_NUMSIGN = '\u283c';   // ⠼  dots 3456（數字開始指示符）
 const NEMETH_DECIMAL = '\u2828';   // ⠨  dots 46（小數點）
 const NEMETH_COMMA   = '\u2820';   // ⠠  dots 6（數學逗號）
+const NEMETH_COLON   = '\u2838\u2812';   // ⠸⠒ 冒號（標點指示符＋冒號）；後面的數字重新加 ⠼（Example 3-30）
 const NEMETH_LETTER  = '\u2830';   // ⠰  dots 56（數字模式結束→字母指示符）
 
 // Nemeth 數學符號（依 Nemeth 2022 規範）
@@ -1298,6 +1299,13 @@ function translateNemethInline(token, skipNumsign = false) {
 
         // ── 千位逗號（忽略）──
         if (ch === ',') {
+            i++; continue;
+        }
+
+        // ── 數字中間的冒號（7:00）──
+        if (ch === ':' || ch === '：') {
+            result += NEMETH_COLON + NEMETH_NUMSIGN;
+            lastWasOper = false;
             i++; continue;
         }
 
@@ -4611,6 +4619,11 @@ function tokenizeWithCustom(text) {
                     run += text[i]; i++;
                     continue;
                 }
+                // Nemeth 模式：數字中間的冒號（7:00、7：00）併進同一塊 → ⠸⠒，折行也不會拆開
+                if (isNemethMode() && /[:：]/.test(text[i]) && /[0-9]$/.test(run) && /[0-9]/.test(text[i + 1] || '')) {
+                    run += text[i]; i++;
+                    continue;
+                }
                 break;
             }
             // 嘗試吸收後接的撇號縮寫（如 's、'd、'll、're、've、't、'm、'n）
@@ -4710,6 +4723,9 @@ function tokenizeWithCustom(text) {
                 } else if (c === '.' || c === ',') {
                     // 數字中間的小數點/千位逗號：不影響 inN（numeric mode 持續，不重下數字號）
                     b += (c === '.') ? NEMETH_DECIMAL : '';
+                } else if (c === ':' || c === '：') {
+                    inN = false;   // 冒號後面的數字重新加 ⠼
+                    b += NEMETH_COLON;
                 } else {
                     inN = false;
                     b += c;
@@ -4754,7 +4770,8 @@ function tokenizeWithCustom(text) {
             const wsNotStandingAlone = (hasAlpha && !!text[i] && (
                 (LOWER_WS_SET.has(_lwLower) && !LOWER_WS_ALLOW_TRAILING.has(text[i])) ||
                 ((WS_ALPHA_SET.has(_lwLower) || WS_STRONG_SET.has(_lwLower) || SHORTFORM_SET.has(_lwLower)) && !STANDALONE_TRAILING_ALLOWED.has(text[i]))
-            )) || _wsSeqBlocked || _wsLetterBlocked || _wsNumericG1 || _wsAlphaLeadBlocked;
+            )) || _wsSeqBlocked || _wsLetterBlocked || _wsNumericG1 || _wsAlphaLeadBlocked ||
+                (hasAlpha && /[:：]/.test(run));   // 7:00pm：不讓 liblouis 蓋掉 ⠸⠒
             pushTok({
                 text: run,
                 braille: b,

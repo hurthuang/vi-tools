@@ -802,8 +802,9 @@ var LATEX_SIMPLE=[
   // \ratio is a custom command: user must write \ratio a:b to mean "a比b"
   // (e.g. "3 比 5"). \proportion means "::" (as, 比例號).
   // Braille output: " "1 " (space-wrapped, per PDF Example 21-34).
-  // Note: bare ':' is not rewritten here — it continues to mean the
-  // time-style colon (_3) per the third-party lexer's default.
+  // Note: bare ':' is not rewritten here — latexToNemethAsc's symMap
+  // writes it as the punctuation colon (_3), never as a ratio sign.
+  ['\\colon','_3'],
   ['\\ratio',' "1 '],
   ['\\proportion',' ;2 '],
   // Arithmetic operations (Rule 20)
@@ -1905,6 +1906,8 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth,le
       }
       // After letters: no # (Rule 3.4.1)
       if(prev&&/[A-Z]/.test(prev))needHash=false;
+      // 冒號 _3 後面的數字要重新加 #（Example 3-30：2:30 → #2_3#30）
+      if(result.slice(-2)==='_3')needHash=true;
       result+=(needHash?'#':'')+num;
       continue;
     }
@@ -1931,7 +1934,8 @@ function latexToNemethAsc(expr,insideScript,embedded,radicalDepth,scriptDepth,le
     }
 
     // ── Common symbols ────────────────────────────────────
-    var symMap={'=':' .K ','<':' "K ','>':" .1 ",'+':"+",
+    // 冒號要有標點指示符 _（Rule 8.5、Example 8-46～8-49）；裸的 : 在 Nemeth ASCII 是上橫線 ⠱
+    var symMap={':':'_3','：':'_3','=':' .K ','<':' "K ','>':" .1 ",'+':"+",
       '-':'-','*':'*','/':'_/',',':', ','.':'.',
       '(':'(',')':')','[':'`(',']':'`)',
       '!':'&','%':'`0',
@@ -2089,6 +2093,8 @@ var NEM_TOKENS=[
   [',=','\\infty '],
   // approximately equal (≈) — must be after fallingdotseq match
   ['`:`:','\\approx '],
+  // 冒號 ⠸⠒（後面的數字會重新加數字記號，一起拿掉）
+  ['_3#',':'],['_3',':'],
   // Set/Logic (大寫 E 代表字母 e，` 代表 dot-4)
   ['/`E','\\notin '],['`E','\\in '],
   ['`&','\\forall '],['`=','\\exists '],['/','\\neg '],
