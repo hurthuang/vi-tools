@@ -94,10 +94,18 @@
     return mathcatPromise;
   }
 
-  const load = () => Promise.all([loadMathJax(), loadMathCat()]);
+  // 冒號還是比號（math-colon.js，跟數學點字同一套判斷）；頁面沒有先載入就自己載
+  let colonPromise = null;
+  function loadColon() {
+    if (window.vitoolsMathColon) return Promise.resolve();
+    colonPromise = colonPromise || loadScript('math-colon.js').catch(e => { colonPromise = null; throw e; });
+    return colonPromise;
+  }
+
+  const load = () => Promise.all([loadMathJax(), loadMathCat(), loadColon()]);
 
   async function texToSpeech(mc, tex, display) {
-    const mml = await window.MathJax.tex2mmlPromise(tex, { display });
+    const mml = await window.MathJax.tex2mmlPromise(window.vitoolsMathColon.forSpeech(tex), { display });
     // MathCAT 遇到 <merror>（LaTeX 語法錯誤）會讓 WASM 直接崩潰，先擋掉（同 mathcat-lab 的做法）
     if (mml.includes('<merror')) return null;
     const brl = mc.nemeth_from_mathml(mml);   // 同時把 MathML 設進 MathCAT
